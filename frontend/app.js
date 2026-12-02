@@ -378,10 +378,13 @@ function openInspector(itemId) {
 }
 
 async function patchAlert(id, status) {
+  const payload = (status === "acknowledged" || status === "resolved")
+    ? { status, actor_user_id: "33333333-3333-4333-8333-333333333301" }
+    : { status };
   try {
-    await reqApi(`/alerts/${id}`, { method: "PATCH", body: { status } });
+    await reqApi(`/alerts/${id}`, { method: "PATCH", body: payload });
     toast(`Alert -> ${status}`);
-    await syncAll();
+    await syncAll(false);
   } catch (e) {
     toast(e.message);
   }
