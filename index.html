@@ -61,6 +61,7 @@
   <div class="sub">
     Warehouse Reads, Inventory &amp; Alerts Dashboard — <span id="status" class="ok">Checking...</span>
     <span class="muted" style="margin-inline-start:10px;">Last Synced: <strong id="lastSynced">-</strong></span>
+    <span class="muted" style="margin-inline-start:10px;">Latency: <strong id="apiLatency">-</strong></span>
   </div>
 
   <div class="toolbar">
@@ -130,6 +131,7 @@
         </select>
         <input id="epcFilter" placeholder="Filter by EPC..." oninput="setEpcFilter(this.value)" style="width:150px;" />
       </div>
+      <div id="alertBreakdown" class="muted" style="font-size:12px;margin:4px 0 6px;"></div>
       <div id="alertList" class="alert-list"></div>
 
       <h3 style="margin-top:16px;">Inventory Sessions (/inventory/sessions)</h3>
@@ -310,6 +312,7 @@
       if (!el) return;
       try {
         const r = await fetch(`${API}/health`, { cache: "no-store" });
+        recordObservability(r);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const d = await r.json();
         el.className = "ok";
@@ -322,6 +325,36 @@
 
     function isSessionClosed(statusVal) {
       return ["closed", "completed", "cancelled"].includes(String(statusVal || "").toLowerCase());
+    }
+
+    
+    let lastRequestId = "";
+    function recordObservability(res) {
+      if (!res || !res.headers) return;
+      const reqId = res.headers.get("X-Request-Id");
+      const procTime = res.headers.get("X-Process-Time");
+      if (reqId) lastRequestId = reqId;
+      const latEl = document.getElementById("apiLatency");
+      if (latEl && procTime) latEl.textContent = procTime;
+    }
+    function renderAlertBreakdown(alerts) {
+      const el = document.getElementById("alertBreakdown");
+      if (!el) return;
+      if (!Array.isArray(alerts) || alerts.length === 0) {
+        el.textContent = "";
+        return;
+      }
+      const counts = {};
+      for (const a of alerts) {
+        if (!a) continue;
+        const k = a.alert_type || "other";
+        counts[k] = (counts[k] || 0) + 1;
+      }
+      const parts = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([k, v]) => `${k}: ${v}`);
+      el.textContent = parts.length ? `By type -> ${parts.join(" ? ")}` : "";
     }
 
     function updateKpis(items, alerts, sessions, logs) {
@@ -341,6 +374,7 @@
       const lEl = document.getElementById("kpiLogs");
       if (lEl) lEl.textContent = Array.isArray(logs) ? logs.length : "-";
       updateOpenAlertBanner(alerts);
+      renderAlertBreakdown(alerts);
     }
 
     function setAlertFilter(filter) {
@@ -476,6 +510,16 @@
           </div>
         `;
       }).join("");
+    }
+
+    
+    function formatSessionVariance(s) {
+      if (!s || s.expected_count === null || s.expected_count === undefined) return "";
+      const scanned = Number(s.scanned_count ?? 0);
+      const expected = Number(s.expected_count ?? 0);
+      const diff = scanned - expected;
+      const sign = diff > 0 ? "+" : "";
+      return ` ? Var: ${sign}${diff} (${scanned}/${expected})`;
     }
 
     function renderAlertList(filteredAlerts) {
