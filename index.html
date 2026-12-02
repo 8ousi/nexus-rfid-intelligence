@@ -145,6 +145,11 @@
         </label>
       </div>
       <button type="button" onclick="createInventorySession()">Start Session</button>
+      <div class="filters" aria-label="Filter sessions" style="margin-top:10px;margin-bottom:4px;">
+        <button id="sessFilterAll" type="button" class="active" onclick="setSessionFilter('all')">All Sessions</button>
+        <button id="sessFilterActive" type="button" onclick="setSessionFilter('active')">Active</button>
+        <button id="sessFilterClosed" type="button" onclick="setSessionFilter('closed')">Closed</button>
+      </div>
       <div id="sessionsList" class="sessions-list"></div>
 
       <details>
@@ -162,6 +167,7 @@
     let currentAlertFilter = "all";
     let currentAlertTypeFilter = "all";
     let currentEpcFilter = "";
+    let currentSessionFilter = "all";
     let cachedItems = null;
     let cachedAlerts = null;
     let cachedSessions = null;
@@ -221,6 +227,14 @@
       el.textContent = now.toTimeString().slice(0, 8);
     }
 
+    function copyTextToResult(label, val) {
+      if (!val) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).catch(() => {});
+      }
+      document.getElementById("sendResult").textContent = `Copied ${label}: ${val}`;
+    }
+
     function exportSnapshotJson() {
       const snapshot = {
         exported_at: new Date().toISOString(),
@@ -276,6 +290,10 @@
       }
     }
 
+    function isSessionClosed(statusVal) {
+      return ["closed", "completed", "cancelled"].includes(String(statusVal || "").toLowerCase());
+    }
+
     function updateKpis(items, alerts, sessions, logs) {
       document.getElementById("kpiItems").textContent = Array.isArray(items) ? items.length : "-";
       document.getElementById("kpiAlerts").textContent = Array.isArray(alerts) ? alerts.length : "-";
@@ -287,7 +305,7 @@
       const aSessEl = document.getElementById("kpiActiveSessions");
       if (aSessEl) {
         aSessEl.textContent = Array.isArray(sessions)
-          ? sessions.filter(s => s && !["closed", "completed", "cancelled"].includes(String(s.status || "").toLowerCase())).length
+          ? sessions.filter(s => s && !isSessionClosed(s.status)).length
           : "-";
       }
       const lEl = document.getElementById("kpiLogs");
@@ -313,14 +331,26 @@
       renderDataView();
     }
 
+    function setSessionFilter(filter) {
+      currentSessionFilter = filter || "all";
+      document.getElementById("sessFilterAll").classList.toggle("active", currentSessionFilter === "all");
+      document.getElementById("sessFilterActive").classList.toggle("active", currentSessionFilter === "active");
+      document.getElementById("sessFilterClosed").classList.toggle("active", currentSessionFilter === "closed");
+      renderDataView();
+    }
+
     function resetFilters() {
       currentAlertFilter = "all";
       currentAlertTypeFilter = "all";
       currentEpcFilter = "";
+      currentSessionFilter = "all";
       document.getElementById("filterAll").classList.add("active");
       document.getElementById("filterOpen").classList.remove("active");
       document.getElementById("filterAcknowledged").classList.remove("active");
       document.getElementById("filterResolved").classList.remove("active");
+      document.getElementById("sessFilterAll").classList.add("active");
+      document.getElementById("sessFilterActive").classList.remove("active");
+      document.getElementById("sessFilterClosed").classList.remove("active");
       const typeSel = document.getElementById("alertTypeFilter");
       if (typeSel) typeSel.value = "all";
       const epcInp = document.getElementById("epcFilter");
@@ -341,6 +371,16 @@
         const epcVal = String(a.epc || (a.evidence && a.evidence.epc) || "").toLowerCase();
         const epcOk = !currentEpcFilter || epcVal.includes(currentEpcFilter);
         return statusOk && typeOk && epcOk;
+      });
+    }
+
+    function getFilteredSessions() {
+      if (!Array.isArray(cachedSessions)) return cachedSessions;
+      return cachedSessions.filter(s => {
+        if (!s) return false;
+        if (currentSessionFilter === "active") return !isSessionClosed(s.status);
+        if (currentSessionFilter === "closed") return isSessionClosed(s.status);
+        return true;
       });
     }
 
@@ -452,18 +492,19 @@
         container.innerHTML = `<div class="session-row"><span class="muted">Sessions endpoint unavailable or empty.</span></div>`;
         return;
       }
-      if (cachedSessions.length === 0) {
-        container.innerHTML = `<div class="session-row"><span class="muted">No inventory sessions yet.</span></div>`;
+      const filtered = getFilteredSessions();
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="session-row"><span class="muted">No inventory sessions match this filter.</span></div>`;
         return;
       }
-      container.innerHTML = cachedSessions.slice(0, 15).map(s => {
+      container.innerHTML = filtered.slice(0, 15).map(s => {
         const id = String(s.id || "");
         const shortId = id.slice(0, 8);
         const zoneShort = String(s.zone_id || "").slice(0, 8);
         const exp = s.expected_count !== undefined && s.expected_count !== null ? ` • Exp: ${s.expected_count}` : "";
         const sc = s.scanned_count !== undefined && s.scanned_count !== null ? ` • Scanned: ${s.scanned_count}` : "";
         const st = String(s.status || "active");
-        const isClosed = ["closed", "completed", "cancelled"].includes(st.toLowerCase());
+        const closed = isSessionClosed(st);
         return `
           <div class="session-row">
             <div>
@@ -472,7 +513,8 @@
             </div>
             <div class="alert-actions">
               <span class="badge ${st.toLowerCase()}">${st}</span>
-              ${!isClosed && id ? `<button type="button" class="warn" onclick="closeInventorySession('${id}')">Close Session</button>` : ""}
+              ${id ? `<button type="button" class="secondary mini" onclick="copyTextToResult('Session ID', '${id}')">Copy ID</button>` : ""}
+              ${!closed && id ? `<button type="button" class="warn" onclick="closeInventorySession('${id}')">Close Session</button>` : ""}
             </div>
           </div>
         `;
@@ -517,6 +559,7 @@
     function renderDataView() {
       if (cachedItems === null && cachedAlerts === null && cachedSessions === null && cachedLogs === null) return;
       const filteredAlerts = getFilteredAlerts();
+      const filteredSessions = getFilteredSessions();
       renderAlertList(filteredAlerts);
       renderItemsList();
       renderSessionsList();
@@ -526,9 +569,10 @@
           alertFilter: currentAlertFilter,
           typeFilter: currentAlertTypeFilter,
           epcFilter: currentEpcFilter,
+          sessionFilter: currentSessionFilter,
           items: cachedItems,
           alerts: filteredAlerts,
-          sessions: cachedSessions,
+          sessions: filteredSessions,
           auditLogs: cachedLogs
         },
         null,
