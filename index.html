@@ -1,40 +1,45 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEXUS RFID INTELLIGENCE ? Enterprise Operations</title>
+  <title>NEXUS RFID INTELLIGENCE ? Global Warehouse &amp; Asset Command</title>
   <style>
     :root {
-      --bg: #0b101b;
-      --panel: #111827;
-      --panel-2: #172033;
-      --border: #243049;
-      --text: #f1f5f9;
+      --bg: #070b14;
+      --panel: #0e1525;
+      --panel-2: #141e33;
+      --panel-3: #1b2842;
+      --border: #233252;
+      --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-2: #0284c7;
+      --accent-soft: rgba(56, 189, 248, 0.14);
       --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.14);
       --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
       --bad: #ef4444;
-      --radius: 12px;
+      --bad-soft: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
-      background: var(--bg);
+      font-family: "Segoe UI", Inter, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top right, #111d36 0%, var(--bg) 52%);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.45;
+      min-height: 100vh;
     }
     .topbar {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: rgba(11, 16, 27, 0.92);
-      backdrop-filter: blur(10px);
+      z-index: 30;
+      background: rgba(7, 11, 20, 0.88);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
+      padding: 12px 22px;
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
@@ -44,48 +49,57 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
-    .brand-badge {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      color: #04101f;
+      font-weight: 900;
+      font-size: 15px;
       display: grid;
       place-items: center;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.25);
+    }
+    .brand-title {
+      font-size: 15px;
       font-weight: 800;
-      color: #061220;
-      font-size: 14px;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
-    .brand h1 {
-      margin: 0;
-      font-size: 16px;
-      letter-spacing: 0.4px;
+    .edition-tag {
+      font-size: 10px;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      letter-spacing: 0.6px;
     }
-    .brand small {
-      color: var(--muted);
+    .brand-sub {
       font-size: 12px;
+      color: var(--muted);
     }
-    .status-pill {
+    .pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
+      gap: 7px;
+      padding: 5px 11px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 600;
       background: var(--panel);
       border: 1px solid var(--border);
     }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--warn);
-    }
-    .dot.ok { background: var(--ok); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
     .dot.bad { background: var(--bad); }
-    .controls {
+    .toolbar {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
@@ -94,70 +108,84 @@
     select, input, button {
       font-family: inherit;
       font-size: 13px;
-      border-radius: 8px;
+      border-radius: 9px;
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--text);
       padding: 7px 11px;
     }
-    input::placeholder { color: #64748b; }
+    select:focus, input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
     button {
       cursor: pointer;
       font-weight: 600;
-      transition: 0.15s ease;
+      transition: all 0.15s ease;
     }
-    button:hover { border-color: var(--accent); }
+    button:hover {
+      border-color: var(--accent);
+      background: var(--panel-3);
+    }
     button.primary {
       background: var(--accent);
-      color: #051320;
+      color: #04111e;
       border-color: var(--accent);
     }
     button.primary:hover { background: #7dd3fc; }
     button.ok {
-      background: rgba(34, 197, 94, 0.16);
+      background: var(--ok-soft);
       border-color: rgba(34, 197, 94, 0.45);
       color: #86efac;
     }
     button.warn {
-      background: rgba(245, 158, 11, 0.16);
+      background: var(--warn-soft);
       border-color: rgba(245, 158, 11, 0.45);
-      color: #fcd34d;
+      color: #fde68a;
     }
-    .container {
-      max-width: 1380px;
+    .shell {
+      max-width: 1440px;
       margin: 0 auto;
-      padding: 18px 20px 36px;
+      padding: 18px 22px 44px;
     }
-    .tabs {
+    .nav-strip {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       margin-bottom: 18px;
       border-bottom: 1px solid var(--border);
-      padding-bottom: 10px;
+      padding-bottom: 12px;
     }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
     .tab-btn {
       background: var(--panel);
       color: var(--muted);
       border: 1px solid var(--border);
       padding: 8px 14px;
-      border-radius: 9px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
     }
     .tab-btn.active {
       background: var(--panel-2);
       color: var(--text);
       border-color: var(--accent);
+      box-shadow: inset 0 -2px 0 var(--accent);
     }
-    .grid-4 {
+    .count-chip {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--panel-3);
+      color: var(--text);
+    }
+    .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 14px;
-      margin-bottom: 18px;
-    }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-      gap: 16px;
       margin-bottom: 18px;
     }
     .card {
@@ -166,28 +194,59 @@
       border-radius: var(--radius);
       padding: 16px;
     }
-    .card h2, .card h3 {
-      margin: 0 0 12px;
-      font-size: 15px;
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
     }
-    .kpi-label {
+    .card-head h3 { margin: 0; font-size: 15px; }
+    .kpi-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       color: var(--muted);
       font-size: 12px;
+      font-weight: 600;
     }
-    .kpi-val {
-      font-size: 26px;
-      font-weight: 700;
-      margin-top: 4px;
+    .kpi-num {
+      font-size: 28px;
+      font-weight: 800;
+      margin: 6px 0 4px;
     }
-    .kpi-sub {
-      color: var(--muted);
+    .kpi-foot { font-size: 12px; color: var(--muted); }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .bar-list { display: flex; flex-direction: column; gap: 10px; }
+    .bar-row { display: flex; flex-direction: column; gap: 4px; }
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
       font-size: 12px;
-      margin-top: 4px;
     }
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), #60a5fa);
+    }
+    .bar-fill.ok { background: var(--ok); }
+    .bar-fill.warn { background: var(--warn); }
+    .bar-fill.bad { background: var(--bad); }
     .table-wrap {
       overflow-x: auto;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 11px;
     }
     table {
       width: 100%;
@@ -197,14 +256,17 @@
     th, td {
       padding: 10px 12px;
       border-bottom: 1px solid var(--border);
-      text-align: start;
+      text-align: left;
       white-space: nowrap;
     }
     th {
       background: var(--panel-2);
       color: var(--muted);
-      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
     }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
     tr:last-child td { border-bottom: none; }
     .badge {
       display: inline-block;
@@ -215,171 +277,244 @@
       border: 1px solid var(--border);
       background: var(--panel-2);
     }
-    .badge.open, .badge.missing, .badge.quarantined {
+    .badge.open, .badge.missing, .badge.quarantined, .badge.high, .badge.critical {
       color: #fca5a5;
       border-color: rgba(239, 68, 68, 0.45);
-      background: rgba(239, 68, 68, 0.14);
+      background: var(--bad-soft);
     }
-    .badge.acknowledged, .badge.in_transit, .badge.staged, .badge.reserved {
+    .badge.acknowledged, .badge.in_transit, .badge.staged, .badge.reserved, .badge.medium {
       color: #fde68a;
       border-color: rgba(245, 158, 11, 0.45);
-      background: rgba(245, 158, 11, 0.14);
+      background: var(--warn-soft);
     }
-    .badge.resolved, .badge.in_stock, .badge.closed, .badge.ready {
+    .badge.resolved, .badge.in_stock, .badge.closed, .badge.ready, .badge.low {
       color: #86efac;
       border-color: rgba(34, 197, 94, 0.45);
-      background: rgba(34, 197, 94, 0.14);
+      background: var(--ok-soft);
     }
-    .form-grid {
+    .grid-form {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
     }
     .field label {
       display: block;
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 4px;
+      margin-bottom: 5px;
     }
-    .field input, .field select {
-      width: 100%;
-    }
-    .mono {
+    .field input, .field select { width: 100%; }
+    .mono { font-family: Consolas, Monaco, monospace; font-size: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 7px; }
+    .hidden { display: none !important; }
+    pre.console {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin: 0;
+      max-height: 320px;
+      overflow: auto;
       font-family: Consolas, Monaco, monospace;
       font-size: 12px;
-      direction: ltr;
-      unicode-bidi: embed;
+    }
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 15, 0.65);
+      z-index: 40;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .drawer {
+      width: min(460px, 100%);
+      height: 100%;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .kv {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
     }
     .toast {
       position: fixed;
       bottom: 18px;
-      inset-inline-end: 18px;
+      right: 18px;
+      z-index: 50;
       background: var(--panel-2);
       border: 1px solid var(--accent);
-      color: var(--text);
-      padding: 10px 14px;
+      padding: 10px 15px;
       border-radius: 10px;
       font-size: 13px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(8px);
       transition: 0.2s ease;
       pointer-events: none;
-      z-index: 50;
     }
-    .toast.show {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    .hidden { display: none !important; }
-    .row-actions { display: flex; gap: 6px; }
-    .muted { color: var(--muted); font-size: 12px; }
+    .toast.show { opacity: 1; transform: translateY(0); }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-badge">NX</div>
+      <div class="logo">NX</div>
       <div>
-        <h1 data-i18n="title">NEXUS RFID INTELLIGENCE</h1>
-        <small data-i18n="subtitle">???? ????? ?????????? ???????? ?????????? ??? RFID</small>
+        <div class="brand-title">
+          <span>NEXUS RFID INTELLIGENCE</span>
+          <span class="edition-tag">Enterprise</span>
+        </div>
+        <div class="brand-sub">Multi-Tenant RFID Asset Visibility, Stocktake &amp; Exception Control</div>
       </div>
-      <span class="status-pill" id="healthPill">
+      <span class="pill" id="healthPill">
         <span class="dot" id="healthDot"></span>
-        <span id="healthText">Checking...</span>
+        <span id="healthText">Connecting...</span>
       </span>
     </div>
 
-    <div class="controls">
+    <div class="toolbar">
       <select id="tenantSelect" title="Tenant"></select>
-      <input id="tenantInput" class="mono" style="width:240px" placeholder="X-Tenant-Id UUID" />
-      <input id="apiBaseInput" class="mono" style="width:175px" placeholder="http://127.0.0.1:8000" />
-      <input id="apiKeyInput" class="mono" type="password" style="width:140px" placeholder="X-API-Key (optional)" />
-      <button class="primary" id="refreshBtn" data-i18n="refresh">?????</button>
-      <button id="langBtn">EN</button>
+      <select id="warehouseFilter" title="Warehouse">
+        <option value="">All Warehouses</option>
+      </select>
+      <input id="apiBaseInput" class="mono" style="width:170px" placeholder="http://127.0.0.1:8000" />
+      <input id="apiKeyInput" class="mono" type="password" style="width:130px" placeholder="X-API-Key" />
+      <button class="primary" id="refreshBtn">Sync Now</button>
+      <button id="exportJsonBtn">Export JSON</button>
     </div>
   </header>
 
-  <main class="container">
-    <nav class="tabs" id="tabsBar">
-      <button class="tab-btn active" data-tab="overview" data-i18n="tab_overview">???? ????</button>
-      <button class="tab-btn" data-tab="inventory" data-i18n="tab_inventory">??????? ???????</button>
-      <button class="tab-btn" data-tab="reads" data-i18n="tab_reads">?????? RFID ????????</button>
-      <button class="tab-btn" data-tab="alerts" data-i18n="tab_alerts">?????????</button>
-      <button class="tab-btn" data-tab="sessions" data-i18n="tab_sessions">????? ?????</button>
-      <button class="tab-btn" data-tab="system" data-i18n="tab_system">??????? ?????????</button>
-    </nav>
+  <main class="shell">
+    <div class="nav-strip">
+      <nav class="tabs" id="tabsBar">
+        <button class="tab-btn active" data-tab="overview">Overview</button>
+        <button class="tab-btn" data-tab="reads">Live Reads</button>
+        <button class="tab-btn" data-tab="inventory">Inventory &amp; Tags <span class="count-chip" id="chipItems">0</span></button>
+        <button class="tab-btn" data-tab="alerts">Alerts <span class="count-chip" id="chipOpenAlerts">0</span></button>
+        <button class="tab-btn" data-tab="sessions">Stocktake <span class="count-chip" id="chipSessions">0</span></button>
+        <button class="tab-btn" data-tab="system">Audit &amp; System</button>
+      </nav>
+      <div class="muted" id="lastSyncLabel">Last sync: -</div>
+    </div>
 
-    <!-- TAB 1: OVERVIEW -->
+    <!-- OVERVIEW -->
     <section id="tab-overview" class="tab-panel">
-      <div class="grid-4">
+      <div class="kpi-grid">
         <div class="card">
-          <div class="kpi-label" data-i18n="kpi_items">?????? ???????</div>
-          <div class="kpi-val" id="kpiItems">-</div>
-          <div class="kpi-sub" id="kpiProducts">-</div>
+          <div class="kpi-top"><span>Tracked Items</span><span class="badge">Items</span></div>
+          <div class="kpi-num" id="kpiItems">-</div>
+          <div class="kpi-foot" id="kpiItemsFoot">-</div>
         </div>
         <div class="card">
-          <div class="kpi-label" data-i18n="kpi_open_alerts">??????? ??????</div>
-          <div class="kpi-val" id="kpiOpenAlerts">-</div>
-          <div class="kpi-sub" id="kpiTotalAlerts">-</div>
+          <div class="kpi-top"><span>Open Exceptions</span><span class="badge open">Action Needed</span></div>
+          <div class="kpi-num" id="kpiOpenAlerts">-</div>
+          <div class="kpi-foot" id="kpiAlertsFoot">-</div>
         </div>
         <div class="card">
-          <div class="kpi-label" data-i18n="kpi_sessions">????? ?????</div>
-          <div class="kpi-val" id="kpiSessions">-</div>
-          <div class="kpi-sub" id="kpiActiveSessions">-</div>
+          <div class="kpi-top"><span>Stocktake Accuracy</span><span class="badge">Sessions</span></div>
+          <div class="kpi-num" id="kpiAccuracy">-</div>
+          <div class="kpi-foot" id="kpiSessionsFoot">-</div>
         </div>
         <div class="card">
-          <div class="kpi-label" data-i18n="kpi_audit">????? ???????</div>
-          <div class="kpi-val" id="kpiAudit">-</div>
-          <div class="kpi-sub" id="kpiReadiness">-</div>
+          <div class="kpi-top"><span>System Readiness</span><span class="badge ready" id="kpiReadyBadge">Ready</span></div>
+          <div class="kpi-num" id="kpiTenants">-</div>
+          <div class="kpi-foot" id="kpiSystemFoot">-</div>
         </div>
       </div>
 
-      <div class="grid-2">
+      <div class="two-col">
         <div class="card">
-          <h3 data-i18n="recent_alerts">???? ?????????</h3>
+          <div class="card-head"><h3>Inventory Status Distribution</h3><span class="muted">Live breakdown</span></div>
+          <div class="bar-list" id="itemStatusBars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Alerts by Type</h3><span class="muted">Exception telemetry</span></div>
+          <div class="bar-list" id="alertTypeBars"></div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-head"><h3>Priority Open Alerts</h3><button onclick="switchTab('alerts')">Manage All</button></div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>EPC</th>
-                  <th>Type</th>
+                  <th>Alert</th>
                   <th>Severity</th>
-                  <th>Status</th>
+                  <th>Zone / RSSI</th>
                 </tr>
               </thead>
               <tbody id="overviewAlertsBody"></tbody>
             </table>
           </div>
         </div>
-
         <div class="card">
-          <h3 data-i18n="infra_summary">?????????? ????????</h3>
+          <div class="card-head"><h3>Facilities &amp; Zones</h3><span class="muted">Topology</span></div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Warehouse</th>
-                  <th>Code</th>
+                  <th>Location</th>
                   <th>Zones</th>
+                  <th>Items</th>
                 </tr>
               </thead>
-              <tbody id="overviewInfraBody"></tbody>
+              <tbody id="overviewFacilitiesBody"></tbody>
             </table>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: INVENTORY & TAGS -->
+    <!-- LIVE READS -->
+    <section id="tab-reads" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-head"><h3>RFID Reader Event Stream (POST /reads)</h3><span class="muted">Real-time ingestion</span></div>
+        <div class="grid-form">
+          <div class="field">
+            <label>EPC Tag</label>
+            <input id="readEpc" class="mono" value="E28011606000020474" />
+          </div>
+          <div class="field">
+            <label>Reader ID</label>
+            <input id="readReaderId" class="mono" value="55555555-5555-4555-8555-555555555501" />
+          </div>
+          <div class="field">
+            <label>Antenna Port</label>
+            <input id="readAntenna" class="mono" type="number" value="1" />
+          </div>
+          <div class="field">
+            <label>RSSI (dBm)</label>
+            <input id="readRssi" class="mono" type="number" value="-48" />
+          </div>
+        </div>
+        <div class="actions" style="margin-bottom:14px">
+          <button class="primary" id="sendReadBtn">Submit Read</button>
+          <button id="presetKnownItemBtn">Known Item EPC</button>
+          <button id="presetUnknownEpcBtn">Unknown EPC</button>
+        </div>
+        <pre class="console" id="readOutput">Awaiting read submission...</pre>
+      </div>
+    </section>
+
+    <!-- INVENTORY & TAGS -->
     <section id="tab-inventory" class="tab-panel hidden">
       <div class="card" style="margin-bottom:16px">
-        <h3 data-i18n="items_title">????? ???????</h3>
-        <div class="form-grid">
+        <div class="card-head"><h3>Inventory Items</h3><span class="muted">Click any row to inspect</span></div>
+        <div class="grid-form">
           <div class="field">
-            <label>Search (EPC / SKU / Name)</label>
-            <input id="itemSearch" placeholder="Search..." />
+            <label>Search (EPC / Serial / SKU / Product)</label>
+            <input id="itemSearch" placeholder="e.g. SN-0001, NX-1001, E280..." />
           </div>
           <div class="field">
             <label>Status</label>
@@ -395,6 +530,12 @@
               <option value="retired">retired</option>
             </select>
           </div>
+          <div class="field">
+            <label>Zone</label>
+            <select id="itemZoneFilter">
+              <option value="">All Zones</option>
+            </select>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
@@ -402,9 +543,11 @@
               <tr>
                 <th>EPC</th>
                 <th>Product</th>
-                <th>SKU</th>
+                <th>Serial</th>
+                <th>Level</th>
                 <th>Status</th>
-                <th>Zone</th>
+                <th>Current Zone</th>
+                <th>Last Seen</th>
               </tr>
             </thead>
             <tbody id="itemsBody"></tbody>
@@ -412,16 +555,16 @@
         </div>
       </div>
 
-      <div class="grid-2">
+      <div class="two-col">
         <div class="card">
-          <h3>RFID Tags</h3>
+          <div class="card-head"><h3>RFID Tags</h3><span class="muted" id="tagsCountLabel">0 tags</span></div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>EPC</th>
                   <th>Status</th>
-                  <th>Item ID</th>
+                  <th>Linked Item</th>
                 </tr>
               </thead>
               <tbody id="tagsBody"></tbody>
@@ -429,14 +572,15 @@
           </div>
         </div>
         <div class="card">
-          <h3>Products Catalog</h3>
+          <div class="card-head"><h3>Product Catalog</h3><span class="muted" id="productsCountLabel">0 products</span></div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Name</th>
                   <th>SKU</th>
+                  <th>Name</th>
                   <th>Category</th>
+                  <th>Unit</th>
                 </tr>
               </thead>
               <tbody id="productsBody"></tbody>
@@ -446,48 +590,24 @@
       </div>
     </section>
 
-    <!-- TAB 3: LIVE READS -->
-    <section id="tab-reads" class="tab-panel hidden">
-      <div class="card">
-        <h3 data-i18n="send_read_title">????? ????? RFID ????? (POST /reads)</h3>
-        <div class="form-grid">
-          <div class="field">
-            <label>EPC Tag</label>
-            <input id="readEpc" class="mono" value="E28011606000020474" />
-          </div>
-          <div class="field">
-            <label>Reader ID (UUID)</label>
-            <input id="readReaderId" class="mono" value="55555555-5555-4555-8555-555555555501" />
-          </div>
-          <div class="field">
-            <label>Antenna Port</label>
-            <input id="readAntenna" class="mono" type="number" value="1" />
-          </div>
-          <div class="field">
-            <label>Signal Strength (RSSI)</label>
-            <input id="readRssi" class="mono" type="number" value="-48" />
-          </div>
-        </div>
-        <div class="row-actions" style="margin-bottom:12px">
-          <button class="primary" id="sendReadBtn">Send Read</button>
-          <button id="unknownEpcBtn">Unknown EPC Sample</button>
-        </div>
-        <pre id="readResultBox" class="mono" style="background:var(--panel-2);padding:12px;border-radius:8px;border:1px solid var(--border);overflow:auto">Ready.</pre>
-      </div>
-    </section>
-
-    <!-- TAB 4: ALERTS -->
+    <!-- ALERTS -->
     <section id="tab-alerts" class="tab-panel hidden">
       <div class="card">
-        <h3 data-i18n="alerts_title">????? ????????? ?????????</h3>
-        <div class="form-grid">
+        <div class="card-head"><h3>Exception &amp; Alert Queue</h3><span class="muted">Triage &amp; resolution</span></div>
+        <div class="grid-form">
           <div class="field">
-            <label>Status Filter</label>
+            <label>Status</label>
             <select id="alertStatusFilter">
               <option value="">All</option>
               <option value="open" selected>open</option>
               <option value="acknowledged">acknowledged</option>
               <option value="resolved">resolved</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Type</label>
+            <select id="alertTypeFilter">
+              <option value="">All Types</option>
             </select>
           </div>
           <div class="field">
@@ -499,10 +619,11 @@
           <table>
             <thead>
               <tr>
-                <th>Title / Type</th>
+                <th>Alert</th>
                 <th>EPC</th>
                 <th>Severity</th>
                 <th>Status</th>
+                <th>Evidence</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -512,34 +633,41 @@
       </div>
     </section>
 
-    <!-- TAB 5: STOCKTAKE SESSIONS -->
+    <!-- STOCKTAKE SESSIONS -->
     <section id="tab-sessions" class="tab-panel hidden">
       <div class="card" style="margin-bottom:16px">
-        <h3>????? ???? ??? ????? (POST /inventory/sessions)</h3>
-        <div class="form-grid">
-          <div class="field">
-            <label>Session Name</label>
-            <input id="sessionNameInput" placeholder="Cycle Count - Main Zone" />
-          </div>
+        <div class="card-head"><h3>Start Stocktake Session (POST /inventory/sessions)</h3></div>
+        <div class="grid-form">
           <div class="field">
             <label>Warehouse</label>
             <select id="sessionWarehouseSelect"></select>
           </div>
+          <div class="field">
+            <label>Target Zone (Optional)</label>
+            <select id="sessionZoneSelect">
+              <option value="">Entire Warehouse</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Session Label</label>
+            <input id="sessionLabelInput" placeholder="Cycle Count - Inbound/Storage" />
+          </div>
         </div>
-        <button class="primary" id="createSessionBtn">Create Session</button>
+        <button class="primary" id="createSessionBtn">Start Session</button>
       </div>
 
       <div class="card">
-        <h3>????? ?????</h3>
+        <div class="card-head"><h3>Stocktake Sessions</h3></div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Name / Code</th>
+                <th>Session</th>
                 <th>Status</th>
                 <th>Expected</th>
-                <th>Scanned</th>
-                <th>Var</th>
+                <th>Matched</th>
+                <th>Match %</th>
+                <th>Started</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -549,22 +677,22 @@
       </div>
     </section>
 
-    <!-- TAB 6: AUDIT & READINESS -->
+    <!-- SYSTEM & AUDIT -->
     <section id="tab-system" class="tab-panel hidden">
-      <div class="grid-2">
+      <div class="two-col">
         <div class="card">
-          <h3>System Readiness (/readiness)</h3>
-          <pre id="readinessJson" class="mono" style="background:var(--panel-2);padding:12px;border-radius:8px;border:1px solid var(--border);overflow:auto">Loading...</pre>
+          <div class="card-head"><h3>Readiness &amp; Security (/readiness)</h3></div>
+          <pre class="console" id="readinessBox">Loading...</pre>
         </div>
         <div class="card">
-          <h3>Recent Audit Logs (/audit-logs)</h3>
+          <div class="card-head"><h3>Audit Trail (/audit-logs)</h3></div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Action</th>
                   <th>Entity</th>
-                  <th>Time</th>
+                  <th>Timestamp</th>
                 </tr>
               </thead>
               <tbody id="auditBody"></tbody>
@@ -575,99 +703,53 @@
     </section>
   </main>
 
+  <!-- ITEM INSPECTOR DRAWER -->
+  <div class="drawer-backdrop hidden" id="drawerBackdrop">
+    <aside class="drawer" id="drawerPanel">
+      <div class="card-head">
+        <h3>Item Inspector</h3>
+        <button id="closeDrawerBtn">Close</button>
+      </div>
+      <div id="drawerContent"></div>
+    </aside>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
-    const I18N = {
-      ar: {
-        dir: "rtl",
-        langBtn: "EN",
-        title: "NEXUS RFID INTELLIGENCE",
-        subtitle: "???? ????? ?????????? ???????? ?????????? ??? RFID",
-        refresh: "?????",
-        tab_overview: "???? ????",
-        tab_inventory: "??????? ???????",
-        tab_reads: "?????? RFID ????????",
-        tab_alerts: "?????????",
-        tab_sessions: "????? ?????",
-        tab_system: "??????? ?????????",
-        kpi_items: "?????? ???????",
-        kpi_open_alerts: "??????? ??????",
-        kpi_sessions: "????? ?????",
-        kpi_audit: "????? ???????",
-        recent_alerts: "???? ?????????",
-        infra_summary: "?????????? ????????",
-        items_title: "????? ???????",
-        send_read_title: "????? ????? RFID ????? (POST /reads)",
-        alerts_title: "????? ????????? ?????????"
-      },
-      en: {
-        dir: "ltr",
-        langBtn: "AR",
-        title: "NEXUS RFID INTELLIGENCE",
-        subtitle: "Enterprise RFID Warehouse, Stocktake & Alert Operations",
-        refresh: "Refresh",
-        tab_overview: "Overview",
-        tab_inventory: "Inventory & Tags",
-        tab_reads: "Live RFID Reads",
-        tab_alerts: "Alerts",
-        tab_sessions: "Stocktake Sessions",
-        tab_system: "Audit & Readiness",
-        kpi_items: "Total Items",
-        kpi_open_alerts: "Open Alerts",
-        kpi_sessions: "Stocktake Sessions",
-        kpi_audit: "Audit Entries",
-        recent_alerts: "Recent Alerts",
-        infra_summary: "Warehouses & Zones",
-        items_title: "Inventory Items",
-        send_read_title: "Simulate / Submit RFID Read (POST /reads)",
-        alerts_title: "Operational Alerts"
-      }
-    };
-
     const state = {
-      lang: localStorage.getItem("nexus_lang") || "ar",
       apiBase: localStorage.getItem("nexus_api_base") || "http://127.0.0.1:8000",
       tenantId: localStorage.getItem("nexus_tenant_id") || "11111111-1111-4111-8111-111111111111",
       apiKey: localStorage.getItem("nexus_api_key") || "",
-      items: [],
-      alerts: [],
-      sessions: [],
+      warehouseId: "",
       warehouses: [],
       zones: [],
       products: [],
+      items: [],
       tags: [],
+      alerts: [],
+      sessions: [],
       audits: [],
       readiness: null
     };
 
-    function showToast(msg) {
+    function toast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+      clearTimeout(window.__toastT);
+      window.__toastT = setTimeout(() => el.classList.remove("show"), 2600);
     }
 
-    function applyLang() {
-      const dict = I18N[state.lang] || I18N.ar;
-      document.documentElement.lang = state.lang;
-      document.documentElement.dir = dict.dir;
-      document.getElementById("langBtn").textContent = dict.langBtn;
-      document.querySelectorAll("[data-i18n]").forEach((el) => {
-        const key = el.getAttribute("data-i18n");
-        if (dict[key]) el.textContent = dict[key];
-      });
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== `tab-${tabName}`));
     }
 
-    function headers(withTenant = true) {
+    function buildHeaders(withTenant = true) {
       const h = { "Content-Type": "application/json" };
-      if (withTenant && state.tenantId.trim()) {
-        h["X-Tenant-Id"] = state.tenantId.trim();
-      }
-      if (state.apiKey.trim()) {
-        h["X-API-Key"] = state.apiKey.trim();
-      }
+      if (withTenant && state.tenantId.trim()) h["X-Tenant-Id"] = state.tenantId.trim();
+      if (state.apiKey.trim()) h["X-API-Key"] = state.apiKey.trim();
       return h;
     }
 
@@ -675,305 +757,427 @@
       const base = state.apiBase.replace(/\/+$/, "");
       const res = await fetch(`${base}${path}`, {
         method,
-        headers: headers(withTenant),
+        headers: buildHeaders(withTenant),
         body: body ? JSON.stringify(body) : null
       });
-      const text = await res.text();
-      let data;
-      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      const raw = await res.text();
+      let json = null;
+      try { json = raw ? JSON.parse(raw) : null; } catch { json = raw; }
       if (!res.ok) {
-        const detail = (data && data.detail) ? data.detail : `HTTP ${res.status}`;
-        throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+        const msg = (json && json.detail) ? json.detail : `HTTP ${res.status}`;
+        throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
       }
-      return data;
+      return json;
     }
 
-    function asList(payload) {
-      if (Array.isArray(payload)) return payload;
-      if (payload && Array.isArray(payload.items)) return payload.items;
-      if (payload && Array.isArray(payload.data)) return payload.data;
+    function listOf(v) {
+      if (Array.isArray(v)) return v;
+      if (v && Array.isArray(v.items)) return v.items;
       return [];
     }
 
-    async function checkHealthAndReadiness() {
+    function fmtTime(val) {
+      if (!val) return "-";
+      return String(val).replace("T", " ").slice(0, 19);
+    }
+
+    async function loadTenants() {
+      const sel = document.getElementById("tenantSelect");
+      try {
+        const list = listOf(await api("/tenants", { withTenant: false }));
+        sel.innerHTML = "";
+        list.forEach((t) => {
+          const opt = document.createElement("option");
+          opt.value = t.id;
+          opt.textContent = `${t.name} (${t.plan_type || "enterprise"})`;
+          if (String(t.id).toLowerCase() === state.tenantId.toLowerCase()) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        if (list.length && !list.some((t) => String(t.id).toLowerCase() === state.tenantId.toLowerCase())) {
+          state.tenantId = String(list[0].id);
+          sel.value = state.tenantId;
+          localStorage.setItem("nexus_tenant_id", state.tenantId);
+        }
+      } catch {}
+    }
+
+    async function syncAll() {
+      state.apiBase = document.getElementById("apiBaseInput").value.trim() || "http://127.0.0.1:8000";
+      state.apiKey = document.getElementById("apiKeyInput").value.trim();
+      state.warehouseId = document.getElementById("warehouseFilter").value;
+      localStorage.setItem("nexus_api_base", state.apiBase);
+      localStorage.setItem("nexus_api_key", state.apiKey);
+
       const dot = document.getElementById("healthDot");
-      const textEl = document.getElementById("healthText");
+      const hText = document.getElementById("healthText");
+
       try {
         await api("/health", { withTenant: false });
         let ready = null;
         try { ready = await api("/readiness", { withTenant: false }); } catch {}
         state.readiness = ready;
         dot.className = "dot ok";
-        textEl.textContent = ready ? `Ready v${ready.version || "1.0.0"}` : "Connected";
-        document.getElementById("readinessJson").textContent = JSON.stringify(ready || { status: "ok" }, null, 2);
-        document.getElementById("kpiReadiness").textContent = ready
-          ? `DB: ${ready.database} | Tenants: ${ready.tenants_count}`
-          : "API Online";
+        hText.textContent = ready ? `Ready v${ready.version || "1.0.0"}` : "Connected";
+        document.getElementById("readinessBox").textContent = JSON.stringify(ready || { status: "ok" }, null, 2);
       } catch (e) {
         dot.className = "dot bad";
-        textEl.textContent = "Offline";
-        showToast(e.message);
+        hText.textContent = "Disconnected";
+        toast(e.message);
       }
-    }
 
-    async function loadTenants() {
-      const sel = document.getElementById("tenantSelect");
-      const inp = document.getElementById("tenantInput");
-      inp.value = state.tenantId;
-      try {
-        const list = asList(await api("/tenants", { withTenant: false }));
-        sel.innerHTML = "";
-        list.forEach((t) => {
-          const opt = document.createElement("option");
-          opt.value = t.id;
-          opt.textContent = `${t.name} (${t.plan_type || "standard"})`;
-          if (String(t.id).toLowerCase() === state.tenantId.toLowerCase()) opt.selected = true;
-          sel.appendChild(opt);
-        });
-        if (list.length && !list.some((t) => String(t.id).toLowerCase() === state.tenantId.toLowerCase())) {
-          state.tenantId = String(list[0].id);
-          inp.value = state.tenantId;
-          sel.value = state.tenantId;
-          localStorage.setItem("nexus_tenant_id", state.tenantId);
-        }
-      } catch {
-        // Keep manual tenant ID if /tenants requires tenant or is empty
-      }
-    }
-
-    async function loadAll() {
-      state.apiBase = document.getElementById("apiBaseInput").value.trim() || "http://127.0.0.1:8000";
-      state.tenantId = document.getElementById("tenantInput").value.trim();
-      state.apiKey = document.getElementById("apiKeyInput").value.trim();
-      localStorage.setItem("nexus_api_base", state.apiBase);
-      localStorage.setItem("nexus_tenant_id", state.tenantId);
-      localStorage.setItem("nexus_api_key", state.apiKey);
-
-      await checkHealthAndReadiness();
       if (!state.tenantId) return;
 
-      const results = await Promise.allSettled([
-        api("/items"),
-        api("/alerts"),
-        api("/inventory/sessions"),
+      const settled = await Promise.allSettled([
         api("/warehouses"),
         api("/zones"),
         api("/products"),
+        api("/items"),
         api("/tags"),
+        api("/alerts"),
+        api("/inventory/sessions"),
         api("/audit-logs")
       ]);
 
-      state.items = results[0].status === "fulfilled" ? asList(results[0].value) : [];
-      state.alerts = results[1].status === "fulfilled" ? asList(results[1].value) : [];
-      state.sessions = results[2].status === "fulfilled" ? asList(results[2].value) : [];
-      state.warehouses = results[3].status === "fulfilled" ? asList(results[3].value) : [];
-      state.zones = results[4].status === "fulfilled" ? asList(results[4].value) : [];
-      state.products = results[5].status === "fulfilled" ? asList(results[5].value) : [];
-      state.tags = results[6].status === "fulfilled" ? asList(results[6].value) : [];
-      state.audits = results[7].status === "fulfilled" ? asList(results[7].value) : [];
+      state.warehouses = settled[0].status === "fulfilled" ? listOf(settled[0].value) : [];
+      state.zones = settled[1].status === "fulfilled" ? listOf(settled[1].value) : [];
+      state.products = settled[2].status === "fulfilled" ? listOf(settled[2].value) : [];
+      state.items = settled[3].status === "fulfilled" ? listOf(settled[3].value) : [];
+      state.tags = settled[4].status === "fulfilled" ? listOf(settled[4].value) : [];
+      state.alerts = settled[5].status === "fulfilled" ? listOf(settled[5].value) : [];
+      state.sessions = settled[6].status === "fulfilled" ? listOf(settled[6].value) : [];
+      state.audits = settled[7].status === "fulfilled" ? listOf(settled[7].value) : [];
 
-      renderOverview();
-      renderInventory();
-      renderAlerts();
-      renderSessions();
-      renderSystem();
+      populateSelectors();
+      renderAll();
+      document.getElementById("lastSyncLabel").textContent = `Last sync: ${new Date().toLocaleTimeString()}`;
     }
 
-    function renderOverview() {
-      const openAlerts = state.alerts.filter((a) => (a.status || "").toLowerCase() === "open").length;
-      const activeSessions = state.sessions.filter((s) => (s.status || "").toLowerCase() !== "closed").length;
-
-      document.getElementById("kpiItems").textContent = state.items.length;
-      document.getElementById("kpiProducts").textContent = `Products: ${state.products.length} | Tags: ${state.tags.length}`;
-      document.getElementById("kpiOpenAlerts").textContent = openAlerts;
-      document.getElementById("kpiTotalAlerts").textContent = `Total Alerts: ${state.alerts.length}`;
-      document.getElementById("kpiSessions").textContent = state.sessions.length;
-      document.getElementById("kpiActiveSessions").textContent = `Open/Active: ${activeSessions}`;
-      document.getElementById("kpiAudit").textContent = state.audits.length;
-
-      const alertsBody = document.getElementById("overviewAlertsBody");
-      alertsBody.innerHTML = state.alerts.slice(0, 6).map((a) => `
-        <tr>
-          <td class="mono">${a.epc || "-"}</td>
-          <td>${a.alert_type || a.type || "-"}</td>
-          <td>${a.severity || "-"}</td>
-          <td><span class="badge ${a.status || ""}">${a.status || "-"}</span></td>
-        </tr>
-      `).join("") || `<tr><td colspan="4" class="muted">No alerts</td></tr>`;
-
-      const zoneCountByWh = {};
-      state.zones.forEach((z) => {
-        const k = z.warehouse_id || "";
-        zoneCountByWh[k] = (zoneCountByWh[k] || 0) + 1;
-      });
-
-      const infraBody = document.getElementById("overviewInfraBody");
-      infraBody.innerHTML = state.warehouses.map((w) => `
-        <tr>
-          <td>${w.name || "-"}</td>
-          <td class="mono">${w.code || "-"}</td>
-          <td>${zoneCountByWh[w.id] || 0}</td>
-        </tr>
-      `).join("") || `<tr><td colspan="3" class="muted">No warehouses</td></tr>`;
-
-      const whSelect = document.getElementById("sessionWarehouseSelect");
-      whSelect.innerHTML = state.warehouses.map((w) => `<option value="${w.id}">${w.name} (${w.code || ""})</option>`).join("");
+    function scopedItems() {
+      if (!state.warehouseId) return state.items;
+      return state.items.filter((i) => i.warehouse_id === state.warehouseId);
     }
 
-    function renderInventory() {
-      const q = document.getElementById("itemSearch").value.trim().toLowerCase();
-      const st = document.getElementById("itemStatusFilter").value;
-      const prodMap = Object.fromEntries(state.products.map((p) => [p.id, p]));
+    function scopedAlerts() {
+      if (!state.warehouseId) return state.alerts;
+      return state.alerts.filter((a) => !a.warehouse_id || a.warehouse_id === state.warehouseId);
+    }
+
+    function scopedSessions() {
+      if (!state.warehouseId) return state.sessions;
+      return state.sessions.filter((s) => !s.warehouse_id || s.warehouse_id === state.warehouseId);
+    }
+
+    function populateSelectors() {
+      const whFilter = document.getElementById("warehouseFilter");
+      const prevWh = state.warehouseId;
+      whFilter.innerHTML = `<option value="">All Warehouses (${state.warehouses.length})</option>` +
+        state.warehouses.map((w) => `<option value="${w.id}">${w.name}</option>`).join("");
+      whFilter.value = prevWh;
+
+      const sWh = document.getElementById("sessionWarehouseSelect");
+      sWh.innerHTML = state.warehouses.map((w) => `<option value="${w.id}">${w.name}</option>`).join("");
+      if (prevWh) sWh.value = prevWh;
+
+      const zFilter = document.getElementById("itemZoneFilter");
+      const prevZone = zFilter.value;
+      zFilter.innerHTML = `<option value="">All Zones</option>` +
+        state.zones.map((z) => `<option value="${z.id}">${z.name} (${z.code || z.zone_type || ""})</option>`).join("");
+      zFilter.value = prevZone;
+
+      const sZone = document.getElementById("sessionZoneSelect");
+      sZone.innerHTML = `<option value="">Entire Warehouse</option>` +
+        state.zones.map((z) => `<option value="${z.id}">${z.name} (${z.code || ""})</option>`).join("");
+
+      const aType = document.getElementById("alertTypeFilter");
+      const prevType = aType.value;
+      const types = [...new Set(state.alerts.map((a) => a.alert_type).filter(Boolean))];
+      aType.innerHTML = `<option value="">All Types</option>` +
+        types.map((t) => `<option value="${t}">${t}</option>`).join("");
+      aType.value = prevType;
+    }
+
+    function renderBars(containerId, countsMap, total, toneFn) {
+      const el = document.getElementById(containerId);
+      const entries = Object.entries(countsMap).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) {
+        el.innerHTML = `<div class="muted">No telemetry data</div>`;
+        return;
+      }
+      el.innerHTML = entries.map(([label, cnt]) => {
+        const pct = total ? Math.round((cnt / total) * 100) : 0;
+        const tone = toneFn ? toneFn(label) : "";
+        return `
+          <div class="bar-row">
+            <div class="bar-meta"><span><strong>${label}</strong></span><span class="mono">${cnt} (${pct}%)</span></div>
+            <div class="bar-track"><div class="bar-fill ${tone}" style="width:${pct}%"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderAll() {
+      const items = scopedItems();
+      const alerts = scopedAlerts();
+      const sessions = scopedSessions();
+      const openAlerts = alerts.filter((a) => a.status === "open");
+
+      document.getElementById("chipItems").textContent = items.length;
+      document.getElementById("chipOpenAlerts").textContent = openAlerts.length;
+      document.getElementById("chipSessions").textContent = sessions.length;
+
+      document.getElementById("kpiItems").textContent = items.length;
+      document.getElementById("kpiItemsFoot").textContent = `${state.products.length} products ? ${state.tags.length} tags`;
+      document.getElementById("kpiOpenAlerts").textContent = openAlerts.length;
+      document.getElementById("kpiAlertsFoot").textContent = `${alerts.length} total alerts across tenant`;
+
+      const expSum = sessions.reduce((acc, s) => acc + Number(s.expected_count || 0), 0);
+      const matSum = sessions.reduce((acc, s) => acc + Number(s.matched_count || 0), 0);
+      const accPct = expSum > 0 ? `${Math.min(100, Math.round((matSum / expSum) * 100))}%` : "-";
+      document.getElementById("kpiAccuracy").textContent = accPct;
+      document.getElementById("kpiSessionsFoot").textContent = `${sessions.length} sessions ? ${matSum}/${expSum} matched`;
+
+      const ready = state.readiness;
+      document.getElementById("kpiTenants").textContent = ready ? ready.tenants_count : "1";
+      document.getElementById("kpiReadyBadge").textContent = ready ? ready.status : "online";
+      document.getElementById("kpiSystemFoot").textContent = ready
+        ? `DB: ${ready.database} ? API Key: ${ready.security?.api_key_enabled ? "on" : "off"}`
+        : `${state.audits.length} audit logs`;
+
+      const statusCounts = {};
+      items.forEach((i) => { statusCounts[i.status || "unknown"] = (statusCounts[i.status || "unknown"] || 0) + 1; });
+      renderBars("itemStatusBars", statusCounts, items.length, (k) =>
+        k === "in_stock" ? "ok" : (k === "missing" || k === "quarantined" ? "bad" : "warn")
+      );
+
+      const typeCounts = {};
+      alerts.forEach((a) => { typeCounts[a.alert_type || "unknown"] = (typeCounts[a.alert_type || "unknown"] || 0) + 1; });
+      renderBars("alertTypeBars", typeCounts, alerts.length, (k) =>
+        k.includes("exit") ? "bad" : "warn"
+      );
+
       const zoneMap = Object.fromEntries(state.zones.map((z) => [z.id, z]));
+      const prodMap = Object.fromEntries(state.products.map((p) => [p.id, p]));
+      const tagByItem = Object.fromEntries(state.tags.filter((t) => t.item_id).map((t) => [t.item_id, t.epc]));
 
-      const filtered = state.items.filter((it) => {
-        if (st && (it.status || "") !== st) return false;
-        if (!q) return true;
-        const p = prodMap[it.product_id] || {};
-        const hay = `${it.epc || ""} ${p.name || ""} ${p.sku || ""} ${it.status || ""}`.toLowerCase();
-        return hay.includes(q);
-      });
-
-      document.getElementById("itemsBody").innerHTML = filtered.map((it) => {
-        const p = prodMap[it.product_id] || {};
-        const z = zoneMap[it.zone_id] || {};
+      document.getElementById("overviewAlertsBody").innerHTML = openAlerts.slice(0, 6).map((a) => {
+        const z = zoneMap[a.zone_id || a.evidence?.zone_id];
+        const rssi = a.evidence?.rssi !== undefined ? `${a.evidence.rssi} dBm` : "-";
         return `
           <tr>
-            <td class="mono">${it.epc || "-"}</td>
-            <td>${p.name || it.product_name || "-"}</td>
-            <td class="mono">${p.sku || "-"}</td>
-            <td><span class="badge ${it.status || ""}">${it.status || "-"}</span></td>
-            <td>${z.name || it.zone_name || "-"}</td>
+            <td class="mono">${a.epc || "-"}</td>
+            <td><strong>${a.title || a.alert_type}</strong></td>
+            <td><span class="badge ${a.severity || ""}">${a.severity || "-"}</span></td>
+            <td class="mono">${z ? z.name : "-"} ? ${rssi}</td>
           </tr>
         `;
-      }).join("") || `<tr><td colspan="5" class="muted">No matching items</td></tr>`;
+      }).join("") || `<tr><td colspan="4" class="muted">No open alerts</td></tr>`;
 
-      document.getElementById("tagsBody").innerHTML = state.tags.slice(0, 25).map((t) => `
+      document.getElementById("overviewFacilitiesBody").innerHTML = state.warehouses.map((w) => {
+        const zCnt = state.zones.filter((z) => z.warehouse_id === w.id).length;
+        const iCnt = state.items.filter((i) => i.warehouse_id === w.id).length;
+        return `
+          <tr>
+            <td><strong>${w.name}</strong></td>
+            <td class="muted">${w.location || "-"}</td>
+            <td class="mono">${zCnt}</td>
+            <td class="mono">${iCnt}</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="4" class="muted">No warehouses</td></tr>`;
+
+      // Inventory tab
+      const q = document.getElementById("itemSearch").value.trim().toLowerCase();
+      const stF = document.getElementById("itemStatusFilter").value;
+      const zF = document.getElementById("itemZoneFilter").value;
+
+      const filteredItems = items.filter((it) => {
+        if (stF && it.status !== stF) return false;
+        if (zF && it.current_zone_id !== zF) return false;
+        if (!q) return true;
+        const epc = tagByItem[it.id] || "";
+        const prod = prodMap[it.product_id] || {};
+        return `${epc} ${it.serial_number || ""} ${prod.name || ""} ${prod.sku || ""} ${it.status || ""}`.toLowerCase().includes(q);
+      });
+
+      document.getElementById("itemsBody").innerHTML = filteredItems.map((it) => {
+        const epc = tagByItem[it.id] || "-";
+        const prod = prodMap[it.product_id] || {};
+        const zone = zoneMap[it.current_zone_id] || {};
+        return `
+          <tr style="cursor:pointer" onclick="inspectItem('${it.id}')">
+            <td class="mono">${epc}</td>
+            <td><strong>${prod.name || "Item"}</strong> <span class="muted mono">${prod.sku || ""}</span></td>
+            <td class="mono">${it.serial_number || "-"}</td>
+            <td>${it.packaging_level || "-"}</td>
+            <td><span class="badge ${it.status || ""}">${it.status || "-"}</span></td>
+            <td>${zone.name || "-"}</td>
+            <td class="mono">${fmtTime(it.last_seen_at)}</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="7" class="muted">No items match filter</td></tr>`;
+
+      document.getElementById("tagsCountLabel").textContent = `${state.tags.length} tags`;
+      document.getElementById("tagsBody").innerHTML = state.tags.slice(0, 30).map((t) => `
         <tr>
-          <td class="mono">${t.epc || "-"}</td>
+          <td class="mono">${t.epc}</td>
           <td><span class="badge ${t.status || ""}">${t.status || "-"}</span></td>
-          <td class="mono">${t.item_id ? String(t.item_id).slice(0, 8) : "-"}</td>
+          <td class="mono">${t.item_id ? String(t.item_id).slice(0, 8) : "unassigned"}</td>
         </tr>
       `).join("") || `<tr><td colspan="3" class="muted">No tags</td></tr>`;
 
+      document.getElementById("productsCountLabel").textContent = `${state.products.length} products`;
       document.getElementById("productsBody").innerHTML = state.products.map((p) => `
         <tr>
-          <td>${p.name || "-"}</td>
           <td class="mono">${p.sku || "-"}</td>
+          <td><strong>${p.name}</strong></td>
           <td>${p.category || "-"}</td>
+          <td>${p.unit_type || "-"}</td>
         </tr>
-      `).join("") || `<tr><td colspan="3" class="muted">No products</td></tr>`;
-    }
+      `).join("") || `<tr><td colspan="4" class="muted">No products</td></tr>`;
 
-    function renderAlerts() {
-      const st = document.getElementById("alertStatusFilter").value;
-      const epc = document.getElementById("alertEpcFilter").value.trim().toLowerCase();
-      const filtered = state.alerts.filter((a) => {
-        if (st && (a.status || "") !== st) return false;
-        if (epc && !(a.epc || "").toLowerCase().includes(epc)) return false;
+      // Alerts tab
+      const aSt = document.getElementById("alertStatusFilter").value;
+      const aTp = document.getElementById("alertTypeFilter").value;
+      const aEpc = document.getElementById("alertEpcFilter").value.trim().toLowerCase();
+
+      const filteredAlerts = alerts.filter((a) => {
+        if (aSt && a.status !== aSt) return false;
+        if (aTp && a.alert_type !== aTp) return false;
+        if (aEpc && !(a.epc || "").toLowerCase().includes(aEpc)) return false;
         return true;
       });
 
-      document.getElementById("alertsBody").innerHTML = filtered.map((a) => `
-        <tr>
-          <td><strong>${a.title || a.alert_type || "-"}</strong><div class="muted">${a.alert_type || ""}</div></td>
-          <td class="mono">${a.epc || "-"}</td>
-          <td>${a.severity || "-"}</td>
-          <td><span class="badge ${a.status || ""}">${a.status || "-"}</span></td>
-          <td>
-            <div class="row-actions">
-              <button class="warn" onclick="updateAlert('${a.id}', 'acknowledged')">Acknowledge</button>
-              <button class="ok" onclick="updateAlert('${a.id}', 'resolved')">Resolve</button>
-            </div>
-          </td>
-        </tr>
-      `).join("") || `<tr><td colspan="5" class="muted">No alerts</td></tr>`;
-    }
-
-    async function updateAlert(alertId, status) {
-      try {
-        await api(`/alerts/${alertId}`, { method: "PATCH", body: { status } });
-        showToast(`Alert -> ${status}`);
-        await loadAll();
-      } catch (e) {
-        showToast(e.message);
-      }
-    }
-
-    function renderSessions() {
-      document.getElementById("sessionsBody").innerHTML = state.sessions.map((s) => {
-        const expected = s.expected_count ?? s.expected_items ?? 0;
-        const scanned = s.scanned_count ?? s.seen_items ?? 0;
-        const variance = s.variance_count ?? (scanned - expected);
-        const isClosed = (s.status || "").toLowerCase() === "closed";
+      document.getElementById("alertsBody").innerHTML = filteredAlerts.map((a) => {
+        const rssi = a.evidence?.rssi !== undefined ? `RSSI ${a.evidence.rssi}` : "";
+        const obs = a.evidence?.observed_at ? fmtTime(a.evidence.observed_at) : "";
         return `
           <tr>
-            <td><strong>${s.name || s.code || String(s.id).slice(0, 8)}</strong></td>
-            <td><span class="badge ${s.status || ""}">${s.status || "-"}</span></td>
-            <td class="mono">${expected}</td>
-            <td class="mono">${scanned}</td>
-            <td class="mono">${variance}</td>
+            <td><strong>${a.title || a.alert_type}</strong><div class="muted">${a.description || a.alert_type}</div></td>
+            <td class="mono">${a.epc || "-"}</td>
+            <td><span class="badge ${a.severity || ""}">${a.severity || "-"}</span></td>
+            <td><span class="badge ${a.status || ""}">${a.status || "-"}</span></td>
+            <td class="mono">${[rssi, obs].filter(Boolean).join(" ? ") || "-"}</td>
             <td>
-              ${isClosed
-                ? `<span class="muted">Closed</span>`
-                : `<button class="ok" onclick="closeSession('${s.id}')">Close</button>`}
+              <div class="actions">
+                <button class="warn" onclick="setAlertStatus('${a.id}','acknowledged')">Ack</button>
+                <button class="ok" onclick="setAlertStatus('${a.id}','resolved')">Resolve</button>
+              </div>
             </td>
           </tr>
         `;
-      }).join("") || `<tr><td colspan="6" class="muted">No sessions</td></tr>`;
+      }).join("") || `<tr><td colspan="6" class="muted">No alerts match filter</td></tr>`;
+
+      // Sessions tab
+      document.getElementById("sessionsBody").innerHTML = sessions.map((s) => {
+        const exp = Number(s.expected_count || 0);
+        const mat = Number(s.matched_count || 0);
+        const pct = exp > 0 ? `${Math.min(100, Math.round((mat / exp) * 100))}%` : "-";
+        const closed = (s.status || "").toLowerCase() === "closed";
+        return `
+          <tr>
+            <td class="mono">${String(s.id).slice(0, 8)}</td>
+            <td><span class="badge ${s.status || ""}">${s.status || "-"}</span></td>
+            <td class="mono">${exp}</td>
+            <td class="mono">${mat}</td>
+            <td class="mono">${pct}</td>
+            <td class="mono">${fmtTime(s.started_at)}</td>
+            <td>
+              ${closed ? `<span class="muted">Closed</span>` : `<button class="ok" onclick="closeSession('${s.id}')">Close Session</button>`}
+            </td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="7" class="muted">No stocktake sessions</td></tr>`;
+
+      // Audit tab
+      document.getElementById("auditBody").innerHTML = state.audits.slice(0, 25).map((log) => `
+        <tr>
+          <td><span class="badge">${log.action || "-"}</span></td>
+          <td>${log.entity_type || "-"}</td>
+          <td class="mono">${fmtTime(log.created_at)}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="3" class="muted">No audit logs</td></tr>`;
+    }
+
+    function inspectItem(itemId) {
+      const it = state.items.find((x) => x.id === itemId);
+      if (!it) return;
+      const prod = state.products.find((p) => p.id === it.product_id) || {};
+      const zone = state.zones.find((z) => z.id === it.current_zone_id) || {};
+      const wh = state.warehouses.find((w) => w.id === it.warehouse_id) || {};
+      const tag = state.tags.find((t) => t.item_id === it.id);
+
+      const rows = [
+        ["EPC", tag ? tag.epc : "-"],
+        ["Product", `${prod.name || "-"} (${prod.sku || "-"})`],
+        ["Serial Number", it.serial_number || "-"],
+        ["Packaging Level", it.packaging_level || "-"],
+        ["Status", it.status || "-"],
+        ["Warehouse", wh.name || "-"],
+        ["Current Zone", zone.name ? `${zone.name} (${zone.code || ""})` : "-"],
+        ["Last Seen", fmtTime(it.last_seen_at)],
+        ["Item ID", it.id]
+      ];
+
+      document.getElementById("drawerContent").innerHTML = rows.map(([k, v]) => `
+        <div class="kv"><span class="muted">${k}</span><span class="mono">${v}</span></div>
+      `).join("");
+      document.getElementById("drawerBackdrop").classList.remove("hidden");
+    }
+
+    async function setAlertStatus(alertId, status) {
+      try {
+        await api(`/alerts/${alertId}`, { method: "PATCH", body: { status } });
+        toast(`Alert updated to ${status}`);
+        await syncAll();
+      } catch (e) {
+        toast(e.message);
+      }
     }
 
     async function closeSession(sessionId) {
       try {
         await api(`/inventory/sessions/${sessionId}/close`, { method: "POST" });
-        showToast("Session closed");
-        await loadAll();
+        toast("Stocktake session closed");
+        await syncAll();
       } catch (e) {
-        showToast(e.message);
+        toast(e.message);
       }
-    }
-
-    function renderSystem() {
-      document.getElementById("auditBody").innerHTML = state.audits.slice(0, 20).map((log) => `
-        <tr>
-          <td><span class="badge">${log.action || "-"}</span></td>
-          <td>${log.entity_type || "-"}</td>
-          <td class="mono">${log.created_at ? String(log.created_at).replace("T", " ").slice(0, 19) : "-"}</td>
-        </tr>
-      `).join("") || `<tr><td colspan="3" class="muted">No audit logs</td></tr>`;
     }
 
     // Events
     document.getElementById("tabsBar").addEventListener("click", (e) => {
       const btn = e.target.closest(".tab-btn");
-      if (!btn) return;
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const target = btn.getAttribute("data-tab");
-      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
-      document.getElementById(`tab-${target}`).classList.remove("hidden");
+      if (btn) switchTab(btn.dataset.tab);
     });
 
     document.getElementById("tenantSelect").addEventListener("change", (e) => {
-      document.getElementById("tenantInput").value = e.target.value;
-      loadAll();
+      state.tenantId = e.target.value;
+      localStorage.setItem("nexus_tenant_id", state.tenantId);
+      syncAll();
     });
 
-    document.getElementById("refreshBtn").addEventListener("click", loadAll);
-    document.getElementById("itemSearch").addEventListener("input", renderInventory);
-    document.getElementById("itemStatusFilter").addEventListener("change", renderInventory);
-    document.getElementById("alertStatusFilter").addEventListener("change", renderAlerts);
-    document.getElementById("alertEpcFilter").addEventListener("input", renderAlerts);
-
-    document.getElementById("langBtn").addEventListener("click", () => {
-      state.lang = state.lang === "ar" ? "en" : "ar";
-      localStorage.setItem("nexus_lang", state.lang);
-      applyLang();
+    document.getElementById("warehouseFilter").addEventListener("change", () => {
+      state.warehouseId = document.getElementById("warehouseFilter").value;
+      renderAll();
     });
 
-    document.getElementById("unknownEpcBtn").addEventListener("click", () => {
-      const randHex = Math.floor(Math.random() * 0xffff).toString(16).padStart(4, "0").toUpperCase();
-      document.getElementById("readEpc").value = `E28011606000020${randHex}`;
+    document.getElementById("refreshBtn").addEventListener("click", syncAll);
+
+    ["itemSearch", "itemStatusFilter", "itemZoneFilter"].forEach((id) =>
+      document.getElementById(id).addEventListener("input", renderAll)
+    );
+    ["alertStatusFilter", "alertTypeFilter", "alertEpcFilter"].forEach((id) =>
+      document.getElementById(id).addEventListener("input", renderAll)
+    );
+
+    document.getElementById("presetKnownItemBtn").addEventListener("click", () => {
+      const firstTag = state.tags.find((t) => t.item_id);
+      document.getElementById("readEpc").value = firstTag ? firstTag.epc : "E28011606000020474";
+    });
+
+    document.getElementById("presetUnknownEpcBtn").addEventListener("click", () => {
+      const hex = Math.floor(Math.random() * 0xffff).toString(16).padStart(4, "0").toUpperCase();
+      document.getElementById("readEpc").value = `E28011606000020${hex}`;
     });
 
     document.getElementById("sendReadBtn").addEventListener("click", async () => {
@@ -986,33 +1190,58 @@
       };
       try {
         const res = await api("/reads", { method: "POST", body: payload });
-        document.getElementById("readResultBox").textContent = JSON.stringify(res, null, 2);
-        showToast("RFID read recorded");
-        await loadAll();
+        document.getElementById("readOutput").textContent = JSON.stringify(res, null, 2);
+        toast("Read ingested successfully");
+        await syncAll();
       } catch (e) {
-        document.getElementById("readResultBox").textContent = `Error: ${e.message}`;
-        showToast(e.message);
+        document.getElementById("readOutput").textContent = `Error: ${e.message}`;
+        toast(e.message);
       }
     });
 
     document.getElementById("createSessionBtn").addEventListener("click", async () => {
-      const name = document.getElementById("sessionNameInput").value.trim() || `Count ${new Date().toISOString().slice(0, 10)}`;
       const warehouse_id = document.getElementById("sessionWarehouseSelect").value;
+      const zoneVal = document.getElementById("sessionZoneSelect").value;
+      const body = { warehouse_id };
+      if (zoneVal) body.zone_id = zoneVal;
       try {
-        await api("/inventory/sessions", { method: "POST", body: { name, warehouse_id } });
-        document.getElementById("sessionNameInput").value = "";
-        showToast("Stocktake session created");
-        await loadAll();
+        const res = await api("/inventory/sessions", { method: "POST", body });
+        toast(`Session started (${String(res.id || "").slice(0, 8)})`);
+        await syncAll();
       } catch (e) {
-        showToast(e.message);
+        toast(e.message);
       }
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({
+        exported_at: new Date().toISOString(),
+        tenant_id: state.tenantId,
+        readiness: state.readiness,
+        items: scopedItems(),
+        alerts: scopedAlerts(),
+        sessions: scopedSessions()
+      }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `nexus-rfid-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("Snapshot exported");
+    });
+
+    document.getElementById("closeDrawerBtn").addEventListener("click", () =>
+      document.getElementById("drawerBackdrop").classList.add("hidden")
+    );
+    document.getElementById("drawerBackdrop").addEventListener("click", (e) => {
+      if (e.target.id === "drawerBackdrop") e.currentTarget.classList.add("hidden");
     });
 
     // Boot
     document.getElementById("apiBaseInput").value = state.apiBase;
     document.getElementById("apiKeyInput").value = state.apiKey;
-    applyLang();
-    loadTenants().then(loadAll);
+    loadTenants().then(syncAll);
   </script>
 </body>
 </html>
