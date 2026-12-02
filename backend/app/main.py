@@ -36,9 +36,12 @@ app = FastAPI(
         "except /health. /tenants accepts the header as an optional filter."
     ),
 )
+cors_raw = os.getenv("CORS_ORIGINS", "*").strip()
+allowed_origins = ["*"] if cors_raw == "*" or not cors_raw else [o.strip() for o in cors_raw.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -89,9 +92,19 @@ def jsonable(value: Any) -> Any:
     return value
 
 
+
+def require_api_key(x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None) -> None:
+    expected = os.getenv("NEXUS_API_KEY", "").strip()
+    if not expected:
+        return
+    if not x_api_key or x_api_key != expected:
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+
+
 def require_tenant(
     conn: Conn,
     x_tenant_id: Annotated[UUID, Header(alias="X-Tenant-Id")],
+    _: Annotated[None, Depends(require_api_key)],
 ) -> UUID:
     row = fetch_one(conn, "SELECT id FROM tenants WHERE id = %s", (x_tenant_id,))
     if row is None:
@@ -1278,6 +1291,24 @@ def write_audit(
         """,
         (tenant_id, actor_user_id, action, entity_type, entity_id, Json(jsonable(new_values))),
     )
+
+
+
+@app.get("/readiness")
+def readiness(conn: Conn) -> dict[str, Any]:
+    tenant_row = fetch_one(conn, "SELECT COUNT(*)::int AS cnt FROM tenants")
+    api_key_enabled = bool(os.getenv("NEXUS_API_KEY", "").strip())
+    cors_raw = os.getenv("CORS_ORIGINS", "*").strip()
+    return {
+        "status": "ready",
+        "version": app.version,
+        "database": "connected",
+        "tenants_count": tenant_row["cnt"] if tenant_row else 0,
+        "security": {
+            "api_key_enabled": api_key_enabled,
+            "cors_mode": "wildcard" if cors_raw in ("", "*") else "restricted",
+        },
+    }
 
 
 def normalize_json(row: dict[str, Any], key: str) -> dict[str, Any]:
