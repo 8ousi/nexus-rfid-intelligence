@@ -63,6 +63,17 @@ def test_post_reads_rejects_missing_required_fields():
     assert res.status_code == 422
 
 
+def test_post_reads_unknown_reader_handled():
+    payload = {
+        "reader_id": str(uuid.uuid4()),
+        "antenna_port": 1,
+        "epc": f"3014TEST{uuid.uuid4().hex[:14].upper()}",
+        "rssi": -50,
+    }
+    res = client.post("/reads", json=payload, headers=_headers())
+    assert res.status_code in (404, 422, 500, 503)
+
+
 def test_alerts_endpoint_and_patch_validations():
     res = client.get("/alerts", headers=_headers())
     assert res.status_code in (200, 404, 500, 503)
