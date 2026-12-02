@@ -56,7 +56,10 @@
 </head>
 <body>
   <h1>NEXUS RFID INTELLIGENCE</h1>
-  <div class="sub">Warehouse Reads, Inventory &amp; Alerts Dashboard — <span id="status" class="ok">Checking...</span></div>
+  <div class="sub">
+    Warehouse Reads, Inventory &amp; Alerts Dashboard — <span id="status" class="ok">Checking...</span>
+    <span class="muted" style="margin-inline-start:10px;">Last Synced: <strong id="lastSynced">-</strong></span>
+  </div>
 
   <div class="toolbar">
     <label>
@@ -71,6 +74,7 @@
       <button type="button" onclick="loadAll()">Refresh Data</button>
       <button id="autoRefreshBtn" type="button" class="secondary" onclick="toggleAutoRefresh()">Auto-Refresh: OFF</button>
       <button type="button" class="secondary" onclick="resetFilters()">Reset Filters</button>
+      <button type="button" class="secondary" onclick="exportSnapshotJson()">Export JSON</button>
     </div>
   </div>
 
@@ -208,6 +212,34 @@
 
     function apiHeaders(extra = {}) {
       return Object.assign({ "X-Tenant-Id": getTenantId() }, extra);
+    }
+
+    function updateLastSynced() {
+      const el = document.getElementById("lastSynced");
+      if (!el) return;
+      const now = new Date();
+      el.textContent = now.toTimeString().slice(0, 8);
+    }
+
+    function exportSnapshotJson() {
+      const snapshot = {
+        exported_at: new Date().toISOString(),
+        tenant_id: getTenantId(),
+        reader_id: getReaderId(),
+        items: cachedItems,
+        alerts: cachedAlerts,
+        sessions: cachedSessions,
+        audit_logs: cachedLogs
+      };
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `nexus-rfid-snapshot-${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
 
     function toggleAutoRefresh() {
@@ -520,6 +552,7 @@
         autofillSessionIdsFromExisting();
         updateKpis(cachedItems, cachedAlerts, cachedSessions, cachedLogs);
         renderDataView();
+        updateLastSynced();
       } catch (err) {
         updateKpis(null, null, null, null);
         document.getElementById("dataView").textContent = "Fetch Error: " + (err && err.message ? err.message : String(err));
