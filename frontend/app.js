@@ -750,3 +750,84 @@ render = function() {
 
 document.getElementById("auditSearchInput")?.addEventListener("input", renderFilteredAudits);
 document.getElementById("auditActionFilter")?.addEventListener("change", renderFilteredAudits);
+function renderFilteredCatalogAndItems() {
+  const itemsTbody = document.querySelector("#itemsTable tbody");
+  const itemQ = (document.getElementById("itemSearchInput")?.value || "").trim().toLowerCase();
+  const itemStSel = document.getElementById("itemStatusFilter");
+  const items = Array.isArray(state.items) ? state.items : [];
+
+  if (itemStSel && itemsTbody) {
+    const prevSt = itemStSel.value;
+    const statuses = Array.from(new Set(items.map((x) => x.status).filter(Boolean))).sort();
+    itemStSel.innerHTML = `<option value="">All Statuses (${items.length})</option>` +
+      statuses.map((s) => `<option value="${s}">${s}</option>`).join("");
+    if (prevSt && statuses.includes(prevSt)) itemStSel.value = prevSt;
+
+    const stVal = itemStSel.value || "";
+    const filteredItems = items.filter((it) => {
+      if (stVal && it.status !== stVal) return false;
+      if (!itemQ) return true;
+      const zoneName = state.zones?.find((z) => z.id === it.current_zone_id)?.name || "";
+      const blob = `${it.name || ""} ${it.sku || ""} ${it.epc || ""} ${it.status || ""} ${zoneName} ${it.id || ""}`.toLowerCase();
+      return blob.includes(itemQ);
+    });
+
+    itemsTbody.innerHTML = filteredItems.length
+      ? filteredItems.map((it) => {
+          const zoneName = state.zones?.find((z) => z.id === it.current_zone_id)?.name || it.current_zone_id || "-";
+          return `<tr style="cursor:pointer" onclick="openInspector('${it.id}')">
+            <td><strong>${it.name || "-"}</strong><div class="muted mono" style="font-size:12px">${it.sku || ""}</div></td>
+            <td class="mono">${it.epc || "-"}</td>
+            <td><span class="badge">${it.status || "-"}</span></td>
+            <td>${zoneName}</td>
+            <td class="mono">${fmt(it.last_seen_at)}</td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="5" class="muted">No matching items found.</td></tr>`;
+  }
+
+  const tagsTbody = document.querySelector("#tagsTable tbody");
+  const tagQ = (document.getElementById("tagSearchInput")?.value || "").trim().toLowerCase();
+  const tagStSel = document.getElementById("tagStatusFilter");
+  const tags = Array.isArray(state.tags) ? state.tags : [];
+
+  if (tagStSel && tagsTbody) {
+    const prevTSt = tagStSel.value;
+    const tStatuses = Array.from(new Set(tags.map((t) => t.tag_status).filter(Boolean))).sort();
+    tagStSel.innerHTML = `<option value="">All Tag Statuses (${tags.length})</option>` +
+      tStatuses.map((s) => `<option value="${s}">${s}</option>`).join("");
+    if (prevTSt && tStatuses.includes(prevTSt)) tagStSel.value = prevTSt;
+
+    const tStVal = tagStSel.value || "";
+    const filteredTags = tags.filter((t) => {
+      if (tStVal && t.tag_status !== tStVal) return false;
+      if (!tagQ) return true;
+      const blob = `${t.epc || ""} ${t.tag_status || ""} ${t.item_id || ""} ${t.id || ""}`.toLowerCase();
+      return blob.includes(tagQ);
+    });
+
+    tagsTbody.innerHTML = filteredTags.length
+      ? filteredTags.map((t) => `<tr>
+          <td class="mono">${t.epc || "-"}</td>
+          <td><span class="badge">${t.tag_status || "-"}</span></td>
+          <td class="mono">${t.item_id ? String(t.item_id).slice(0, 8) : "Unassigned"}</td>
+          <td class="mono">${fmt(t.assigned_at)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="4" class="muted">No matching RFID tags found.</td></tr>`;
+  }
+}
+
+const _prevRenderBeforeCatalog = typeof render === "function" ? render : null;
+render = function() {
+  if (_prevRenderBeforeCatalog) _prevRenderBeforeCatalog();
+  renderFilteredCatalogAndItems();
+};
+
+["itemSearchInput", "itemStatusFilter"].forEach((id) => {
+  const el = document.getElementById(id);
+  el?.addEventListener(id.endsWith("Input") ? "input" : "change", renderFilteredCatalogAndItems);
+});
+["tagSearchInput", "tagStatusFilter"].forEach((id) => {
+  const el = document.getElementById(id);
+  el?.addEventListener(id.endsWith("Input") ? "input" : "change", renderFilteredCatalogAndItems);
+});
