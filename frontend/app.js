@@ -1,0 +1,493 @@
+const state = {
+  apiBase: localStorage.getItem("nexus_api_base") || "http://127.0.0.1:8000",
+  tenantId: localStorage.getItem("nexus_tenant_id") || "11111111-1111-4111-8111-111111111111",
+  apiKey: localStorage.getItem("nexus_api_key") || "",
+  warehouseId: "",
+  autoRefresh: false,
+  autoMs: 10000,
+  syncing: false,
+  warehouses: [],
+  zones: [],
+  products: [],
+  items: [],
+  tags: [],
+  alerts: [],
+  sessions: [],
+  audits: [],
+  readiness: null
+};
+
+let pollTimer = null;
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+}
+
+function setView(viewName) {
+  document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === viewName));
+  document.querySelectorAll(".view-panel").forEach((p) => p.classList.toggle("hidden", p.id !== `view-${viewName}`));
+}
+
+function headers(withTenant = true) {
+  const h = { "Content-Type": "application/json" };
+  if (withTenant && state.tenantId.trim()) h["X-Tenant-Id"] = state.tenantId.trim();
+  if (state.apiKey.trim()) h["X-API-Key"] = state.apiKey.trim();
+  return h;
+}
+
+async function reqApi(path, { method = "GET", body = null, withTenant = true } = {}) {
+  const base = state.apiBase.replace(/\/+$/, "");
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers: headers(withTenant),
+    body: body ? JSON.stringify(body) : null
+  });
+  const raw = await res.text();
+  let parsed = null;
+  try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = raw; }
+  if (!res.ok) {
+    const detail = parsed && parsed.detail ? parsed.detail : `HTTP ${res.status}`;
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return parsed;
+}
+
+function arr(v) {
+  if (Array.isArray(v)) return v;
+  if (v && Array.isArray(v.items)) return v.items;
+  return [];
+}
+
+function fmt(ts) {
+  if (!ts) return "-";
+  return String(ts).replace("T", " ").slice(0, 19);
+}
+
+function escCsv(val) {
+  const s = val === null || val === undefined ? "" : String(val);
+  const safe = /^[=+\-@]/.test(s) ? "'" + s : s;
+  return '"' + safe.replace(/"/g, '""') + '"';
+}
+
+function exportCsv(filename, cols, rows) {
+  const lines = [cols.map(escCsv).join(","), ...rows.map((r) => r.map(escCsv).join(","))];
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast(`Exported ${filename}`);
+}
+
+async function loadTenants() {
+  const sel = document.getElementById("tenantSelect");
+  try {
+    const list = arr(await reqApi("/tenants", { withTenant: false }));
+    sel.innerHTML = "";
+    list.forEach((t) => {
+      const opt = document.createElement("option");
+      opt.value = t.id;
+      opt.textContent = `${t.name} (${t.plan_type || "enterprise"})`;
+      if (String(t.id).toLowerCase() === state.tenantId.toLowerCase()) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    if (list.length && !list.some((t) => String(t.id).toLowerCase() === state.tenantId.toLowerCase())) {
+      state.tenantId = String(list[0].id);
+      sel.value = state.tenantId;
+      localStorage.setItem("nexus_tenant_id", state.tenantId);
+    }
+  } catch {}
+}
+
+async function syncAll(isAuto = false) {
+  if (state.syncing) return;
+  if (isAuto) {
+    const active = document.activeElement ? document.activeElement.tagName : "";
+    const drawerOpen = !document.getElementById("drawerBg").classList.contains("hidden");
+    if (active === "INPUT" || active === "SELECT" || drawerOpen) return;
+  }
+  state.syncing = true;
+  try {
+    state.apiBase = document.getElementById("apiBaseInput").value.trim() || "http://127.0.0.1:8000";
+    state.apiKey = document.getElementById("apiKeyInput").value.trim();
+    state.warehouseId = document.getElementById("warehouseSelect").value;
+    localStorage.setItem("nexus_api_base", state.apiBase);
+    localStorage.setItem("nexus_api_key", state.apiKey);
+
+    try {
+      await reqApi("/health", { withTenant: false });
+      let ready = null;
+      try { ready = await reqApi("/readiness", { withTenant: false }); } catch {}
+      state.readiness = ready;
+      document.getElementById("apiStatusText").textContent = ready ? `Ready v${ready.version || "1.0.0"}` : "Online";
+      document.getElementById("readinessBox").textContent = JSON.stringify(ready || { status: "ok" }, null, 2);
+    } catch (e) {
+      document.getElementById("apiStatusText").textContent = "Offline";
+      toast(e.message);
+    }
+
+    if (!state.tenantId) return;
+
+    const results = await Promise.allSettled([
+      reqApi("/warehouses"),
+      reqApi("/zones"),
+      reqApi("/products"),
+      reqApi("/items"),
+      reqApi("/tags"),
+      reqApi("/alerts"),
+      reqApi("/inventory/sessions"),
+      reqApi("/audit-logs")
+    ]);
+
+    state.warehouses = results[0].status === "fulfilled" ? arr(results[0].value) : [];
+    state.zones = results[1].status === "fulfilled" ? arr(results[1].value) : [];
+    state.products = results[2].status === "fulfilled" ? arr(results[2].value) : [];
+    state.items = results[3].status === "fulfilled" ? arr(results[3].value) : [];
+    state.tags = results[4].status === "fulfilled" ? arr(results[4].value) : [];
+    state.alerts = results[5].status === "fulfilled" ? arr(results[5].value) : [];
+    state.sessions = results[6].status === "fulfilled" ? arr(results[6].value) : [];
+    state.audits = results[7].status === "fulfilled" ? arr(results[7].value) : [];
+
+    populateControls();
+    render();
+    document.getElementById("syncMeta").textContent =
+      `${state.autoRefresh ? "Auto (" + (state.autoMs / 1000) + "s) ? " : ""}Synced ${new Date().toLocaleTimeString()}`;
+  } finally {
+    state.syncing = false;
+  }
+}
+
+function scopedItems() {
+  return state.warehouseId ? state.items.filter((i) => i.warehouse_id === state.warehouseId) : state.items;
+}
+function scopedAlerts() {
+  return state.warehouseId ? state.alerts.filter((a) => !a.warehouse_id || a.warehouse_id === state.warehouseId) : state.alerts;
+}
+function scopedSessions() {
+  return state.warehouseId ? state.sessions.filter((s) => !s.warehouse_id || s.warehouse_id === state.warehouseId) : state.sessions;
+}
+
+function populateControls() {
+  const whSel = document.getElementById("warehouseSelect");
+  const curWh = state.warehouseId;
+  whSel.innerHTML = `<option value="">All Warehouses (${state.warehouses.length})</option>` +
+    state.warehouses.map((w) => `<option value="${w.id}">${w.name}</option>`).join("");
+  whSel.value = curWh;
+
+  const sWh = document.getElementById("sessWarehouse");
+  sWh.innerHTML = state.warehouses.map((w) => `<option value="${w.id}">${w.name}</option>`).join("");
+  if (curWh) sWh.value = curWh;
+
+  const iZone = document.getElementById("itemZone");
+  const curZone = iZone.value;
+  iZone.innerHTML = `<option value="">All Zones</option>` +
+    state.zones.map((z) => `<option value="${z.id}">${z.name} (${z.code || z.zone_type || ""})</option>`).join("");
+  iZone.value = curZone;
+
+  const sZone = document.getElementById("sessZone");
+  sZone.innerHTML = `<option value="">Entire Warehouse</option>` +
+    state.zones.map((z) => `<option value="${z.id}">${z.name} (${z.code || ""})</option>`).join("");
+
+  const aType = document.getElementById("alertType");
+  const curType = aType.value;
+  const types = [...new Set(state.alerts.map((a) => a.alert_type).filter(Boolean))];
+  aType.innerHTML = `<option value="">All Types</option>` + types.map((t) => `<option value="${t}">${t}</option>`).join("");
+  aType.value = curType;
+}
+
+function render() {
+  const items = scopedItems();
+  const alerts = scopedAlerts();
+  const sessions = scopedSessions();
+  const openAlerts = alerts.filter((a) => a.status === "open");
+
+  document.getElementById("navItemsCount").textContent = items.length;
+  document.getElementById("navAlertsCount").textContent = openAlerts.length;
+  document.getElementById("navSessionsCount").textContent = sessions.length;
+
+  document.getElementById("kpiItems").textContent = items.length;
+  document.getElementById("kpiItemsSub").textContent = `${state.products.length} products ? ${state.tags.length} tags`;
+  document.getElementById("kpiOpenAlerts").textContent = openAlerts.length;
+  document.getElementById("kpiAlertsSub").textContent = `${alerts.length} total exceptions`;
+
+  const exp = sessions.reduce((s, x) => s + Number(x.expected_count || 0), 0);
+  const mat = sessions.reduce((s, x) => s + Number(x.matched_count || 0), 0);
+  document.getElementById("kpiMatchRate").textContent = exp > 0 ? `${Math.min(100, Math.round((mat / exp) * 100))}%` : "-";
+  document.getElementById("kpiSessionsSub").textContent = `${mat} / ${exp} matched across ${sessions.length} sessions`;
+
+  document.getElementById("kpiZones").textContent = state.zones.length;
+  document.getElementById("kpiZonesSub").textContent = `${state.warehouses.length} facilities ? ${state.audits.length} audit logs`;
+
+  const zoneMap = Object.fromEntries(state.zones.map((z) => [z.id, z]));
+  const prodMap = Object.fromEntries(state.products.map((p) => [p.id, p]));
+  const tagByItem = Object.fromEntries(state.tags.filter((t) => t.item_id).map((t) => [t.item_id, t.epc]));
+
+  // Overview tables
+  document.getElementById("cmdAlertsBody").innerHTML = openAlerts.slice(0, 6).map((a) => `
+    <tr>
+      <td class="mono">${a.epc || "-"}</td>
+      <td><strong>${a.title || a.alert_type}</strong></td>
+      <td><span class="badge ${a.severity || ""}">${a.severity || "-"}</span></td>
+      <td><span class="badge ${a.status || ""}">${a.status || "-"}</span></td>
+    </tr>
+  `).join("") || `<tr><td colspan="4" class="muted">No open alerts</td></tr>`;
+
+  document.getElementById("cmdActivityBody").innerHTML = state.audits.slice(0, 6).map((log) => `
+    <tr>
+      <td><span class="badge">${log.action || "-"}</span></td>
+      <td>${log.entity_type || "-"}</td>
+      <td class="mono">${fmt(log.created_at)}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="3" class="muted">No recent activity</td></tr>`;
+
+  // Topology view
+  document.getElementById("zonesGrid").innerHTML = state.zones.map((z) => {
+    const zItems = items.filter((i) => i.current_zone_id === z.id).length;
+    const zAlerts = openAlerts.filter((a) => (a.zone_id || a.evidence?.zone_id) === z.id).length;
+    const wh = state.warehouses.find((w) => w.id === z.warehouse_id);
+    return `
+      <div class="zone-card">
+        <div class="panel-head" style="margin-bottom:6px">
+          <strong>${z.name}</strong>
+          <span class="badge">${z.code || z.zone_type || "zone"}</span>
+        </div>
+        <div class="muted" style="margin-bottom:10px">${wh ? wh.name : "Facility"} ? Type: ${z.zone_type || "-"}</div>
+        <div class="kv"><span class="muted">Items in Zone</span><strong class="mono">${zItems}</strong></div>
+        <div class="kv" style="border-bottom:none"><span class="muted">Open Alerts</span><strong class="mono">${zAlerts}</strong></div>
+      </div>
+    `;
+  }).join("") || `<div class="muted">No zones configured</div>`;
+
+  // Items table
+  const q = document.getElementById("itemSearch").value.trim().toLowerCase();
+  const stF = document.getElementById("itemStatus").value;
+  const zF = document.getElementById("itemZone").value;
+  const filteredItems = items.filter((it) => {
+    if (stF && it.status !== stF) return false;
+    if (zF && it.current_zone_id !== zF) return false;
+    if (!q) return true;
+    const epc = tagByItem[it.id] || "";
+    const p = prodMap[it.product_id] || {};
+    return `${epc} ${it.serial_number || ""} ${p.name || ""} ${p.sku || ""} ${it.status || ""}`.toLowerCase().includes(q);
+  });
+
+  document.getElementById("itemsBody").innerHTML = filteredItems.map((it) => {
+    const p = prodMap[it.product_id] || {};
+    const z = zoneMap[it.current_zone_id] || {};
+    return `
+      <tr style="cursor:pointer" onclick="openInspector('${it.id}')">
+        <td class="mono">${tagByItem[it.id] || "-"}</td>
+        <td><strong>${p.name || "Item"}</strong> <span class="muted mono">${p.sku || ""}</span></td>
+        <td class="mono">${it.serial_number || "-"}</td>
+        <td>${it.packaging_level || "-"}</td>
+        <td><span class="badge ${it.status || ""}">${it.status || "-"}</span></td>
+        <td>${z.name || "-"}</td>
+        <td class="mono">${fmt(it.last_seen_at)}</td>
+      </tr>
+    `;
+  }).join("") || `<tr><td colspan="7" class="muted">No matching items</td></tr>`;
+
+  // Alerts table
+  const aSt = document.getElementById("alertStatus").value;
+  const aTp = document.getElementById("alertType").value;
+  const aEpc = document.getElementById("alertEpc").value.trim().toLowerCase();
+  const filteredAlerts = alerts.filter((a) => {
+    if (aSt && a.status !== aSt) return false;
+    if (aTp && a.alert_type !== aTp) return false;
+    if (aEpc && !(a.epc || "").toLowerCase().includes(aEpc)) return false;
+    return true;
+  });
+
+  document.getElementById("alertsBody").innerHTML = filteredAlerts.map((a) => {
+    const rssi = a.evidence?.rssi !== undefined ? `RSSI ${a.evidence.rssi}` : "";
+    const obs = a.evidence?.observed_at ? fmt(a.evidence.observed_at) : "";
+    return `
+      <tr>
+        <td><strong>${a.title || a.alert_type}</strong><div class="muted">${a.description || a.alert_type}</div></td>
+        <td class="mono">${a.epc || "-"}</td>
+        <td><span class="badge ${a.severity || ""}">${a.severity || "-"}</span></td>
+        <td><span class="badge ${a.status || ""}">${a.status || "-"}</span></td>
+        <td class="mono">${[rssi, obs].filter(Boolean).join(" ? ") || "-"}</td>
+        <td>
+          <div class="actions">
+            <button class="warn" onclick="patchAlert('${a.id}','acknowledged')">Ack</button>
+            <button class="ok" onclick="patchAlert('${a.id}','resolved')">Resolve</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("") || `<tr><td colspan="6" class="muted">No matching alerts</td></tr>`;
+
+  // Sessions table
+  document.getElementById("sessionsBody").innerHTML = sessions.map((s) => {
+    const eCnt = Number(s.expected_count || 0);
+    const mCnt = Number(s.matched_count || 0);
+    const rate = eCnt > 0 ? `${Math.min(100, Math.round((mCnt / eCnt) * 100))}%` : "-";
+    const closed = (s.status || "").toLowerCase() === "closed";
+    return `
+      <tr>
+        <td class="mono">${String(s.id).slice(0, 8)}</td>
+        <td><span class="badge ${s.status || ""}">${s.status || "-"}</span></td>
+        <td class="mono">${eCnt}</td>
+        <td class="mono">${mCnt}</td>
+        <td class="mono">${rate}</td>
+        <td class="mono">${fmt(s.started_at)}</td>
+        <td>${closed ? `<span class="muted">Closed</span>` : `<button class="ok" onclick="closeSess('${s.id}')">Close</button>`}</td>
+      </tr>
+    `;
+  }).join("") || `<tr><td colspan="7" class="muted">No stocktake sessions</td></tr>`;
+
+  // Audit table
+  document.getElementById("auditBody").innerHTML = state.audits.slice(0, 30).map((log) => `
+    <tr>
+      <td><span class="badge">${log.action || "-"}</span></td>
+      <td>${log.entity_type || "-"}</td>
+      <td class="mono">${fmt(log.created_at)}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="3" class="muted">No audit logs</td></tr>`;
+}
+
+function openInspector(itemId) {
+  const it = state.items.find((x) => x.id === itemId);
+  if (!it) return;
+  const prod = state.products.find((p) => p.id === it.product_id) || {};
+  const zone = state.zones.find((z) => z.id === it.current_zone_id) || {};
+  const wh = state.warehouses.find((w) => w.id === it.warehouse_id) || {};
+  const tag = state.tags.find((t) => t.item_id === it.id);
+  const rows = [
+    ["EPC", tag ? tag.epc : "-"],
+    ["Product", `${prod.name || "-"} (${prod.sku || "-"})`],
+    ["Serial", it.serial_number || "-"],
+    ["Packaging", it.packaging_level || "-"],
+    ["Status", it.status || "-"],
+    ["Warehouse", wh.name || "-"],
+    ["Zone", zone.name ? `${zone.name} (${zone.code || ""})` : "-"],
+    ["Last Seen", fmt(it.last_seen_at)],
+    ["Item ID", it.id]
+  ];
+  document.getElementById("drawerBody").innerHTML = rows.map(([k, v]) => `
+    <div class="kv"><span class="muted">${k}</span><span class="mono">${v}</span></div>
+  `).join("");
+  document.getElementById("drawerBg").classList.remove("hidden");
+}
+
+async function patchAlert(id, status) {
+  try {
+    await reqApi(`/alerts/${id}`, { method: "PATCH", body: { status } });
+    toast(`Alert -> ${status}`);
+    await syncAll();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function closeSess(id) {
+  try {
+    await reqApi(`/inventory/sessions/${id}/close`, { method: "POST" });
+    toast("Session closed");
+    await syncAll();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function applyPolling() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  const btn = document.getElementById("autoBtn");
+  btn.textContent = state.autoRefresh ? `Auto: ON (${state.autoMs / 1000}s)` : "Auto: OFF";
+  btn.classList.toggle("ok", state.autoRefresh);
+  if (state.autoRefresh) pollTimer = setInterval(() => syncAll(true), state.autoMs);
+}
+
+// Events
+document.querySelectorAll(".nav-item").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+document.getElementById("refreshBtn").addEventListener("click", () => syncAll(false));
+document.getElementById("autoBtn").addEventListener("click", () => { state.autoRefresh = !state.autoRefresh; applyPolling(); });
+document.getElementById("intervalSelect").addEventListener("change", (e) => { state.autoMs = Number(e.target.value) || 10000; if (state.autoRefresh) applyPolling(); });
+document.getElementById("tenantSelect").addEventListener("change", (e) => { state.tenantId = e.target.value; localStorage.setItem("nexus_tenant_id", state.tenantId); syncAll(false); });
+document.getElementById("warehouseSelect").addEventListener("change", () => { state.warehouseId = document.getElementById("warehouseSelect").value; render(); });
+
+["itemSearch", "itemStatus", "itemZone", "alertStatus", "alertType", "alertEpc"].forEach((id) =>
+  document.getElementById(id).addEventListener("input", render)
+);
+
+document.getElementById("knownEpcBtn").addEventListener("click", () => {
+  const t = state.tags.find((x) => x.item_id);
+  document.getElementById("readEpc").value = t ? t.epc : "E28011606000020474";
+});
+
+document.getElementById("unknownEpcBtn").addEventListener("click", () => {
+  const hex = Math.floor(Math.random() * 0xffff).toString(16).padStart(4, "0").toUpperCase();
+  document.getElementById("readEpc").value = `E28011606000020${hex}`;
+});
+
+document.getElementById("submitReadBtn").addEventListener("click", async () => {
+  const payload = {
+    epc: document.getElementById("readEpc").value.trim(),
+    reader_id: document.getElementById("readReader").value.trim(),
+    antenna_port: Number(document.getElementById("readAntenna").value || 1),
+    rssi: Number(document.getElementById("readRssi").value || -48),
+    observed_at: new Date().toISOString()
+  };
+  try {
+    const res = await reqApi("/reads", { method: "POST", body: payload });
+    document.getElementById("readLog").textContent = JSON.stringify(res, null, 2);
+    toast("Read ingested");
+    await syncAll(false);
+  } catch (e) {
+    document.getElementById("readLog").textContent = `Error: ${e.message}`;
+    toast(e.message);
+  }
+});
+
+document.getElementById("startSessBtn").addEventListener("click", async () => {
+  const warehouse_id = document.getElementById("sessWarehouse").value;
+  const zone_id = document.getElementById("sessZone").value;
+  const body = zone_id ? { warehouse_id, zone_id } : { warehouse_id };
+  try {
+    const res = await reqApi("/inventory/sessions", { method: "POST", body });
+    toast(`Session started (${String(res.id || "").slice(0, 8)})`);
+    await syncAll(false);
+  } catch (e) {
+    toast(e.message);
+  }
+});
+
+document.getElementById("exportItemsCsv").addEventListener("click", () => {
+  const zoneMap = Object.fromEntries(state.zones.map((z) => [z.id, z]));
+  const prodMap = Object.fromEntries(state.products.map((p) => [p.id, p]));
+  const tagByItem = Object.fromEntries(state.tags.filter((t) => t.item_id).map((t) => [t.item_id, t.epc]));
+  const rows = scopedItems().map((it) => {
+    const p = prodMap[it.product_id] || {};
+    const z = zoneMap[it.current_zone_id] || {};
+    return [tagByItem[it.id] || "", p.sku || "", p.name || "", it.serial_number || "", it.packaging_level || "", it.status || "", z.name || "", it.last_seen_at || ""];
+  });
+  exportCsv(`nexus-items-${new Date().toISOString().slice(0, 10)}.csv`, ["EPC", "SKU", "Product", "Serial", "Packaging", "Status", "Zone", "Last Seen"], rows);
+});
+
+document.getElementById("exportAlertsCsv").addEventListener("click", () => {
+  const rows = scopedAlerts().map((a) => [a.id || "", a.epc || "", a.alert_type || "", a.title || "", a.severity || "", a.status || "", a.evidence?.rssi ?? "", a.evidence?.observed_at || ""]);
+  exportCsv(`nexus-alerts-${new Date().toISOString().slice(0, 10)}.csv`, ["ID", "EPC", "Type", "Title", "Severity", "Status", "RSSI", "Observed At"], rows);
+});
+
+document.getElementById("exportSessionsCsv").addEventListener("click", () => {
+  const rows = scopedSessions().map((s) => {
+    const eCnt = Number(s.expected_count || 0);
+    const mCnt = Number(s.matched_count || 0);
+    return [s.id || "", s.status || "", eCnt, mCnt, eCnt > 0 ? `${Math.min(100, Math.round((mCnt / eCnt) * 100))}%` : "0%", s.started_at || "", s.closed_at || ""];
+  });
+  exportCsv(`nexus-sessions-${new Date().toISOString().slice(0, 10)}.csv`, ["ID", "Status", "Expected", "Matched", "Match Rate", "Started", "Closed"], rows);
+});
+
+document.getElementById("closeDrawer").addEventListener("click", () => document.getElementById("drawerBg").classList.add("hidden"));
+document.getElementById("drawerBg").addEventListener("click", (e) => { if (e.target.id === "drawerBg") e.currentTarget.classList.add("hidden"); });
+
+document.getElementById("apiBaseInput").value = state.apiBase;
+document.getElementById("apiKeyInput").value = state.apiKey;
+loadTenants().then(() => syncAll(false));
