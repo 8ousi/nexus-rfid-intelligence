@@ -17,6 +17,9 @@
     button.active { background: #0ea5e9; outline: 2px solid #7dd3fc; }
     button.secondary { background: #334155; border: 1px solid #475569; }
     button.secondary:hover { background: #475569; }
+    button.mini { padding: 3px 8px; font-size: 11px; }
+    button.warn { background: #b45309; padding: 4px 10px; font-size: 11px; }
+    button.warn:hover { background: #92400e; }
     input, select { padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; box-sizing: border-box; font-size: 12px; }
     input.field { width: 100%; margin: 6px 0 12px; }
     pre { background: #090d16; padding: 12px; border-radius: 8px; overflow: auto; max-height: 240px; font-size: 12px; direction: ltr; text-align: left; }
@@ -28,24 +31,27 @@
     .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; align-items: center; }
     .filters button { padding: 5px 10px; font-size: 12px; background: #0f172a; border: 1px solid #475569; }
     .filters button.active { background: #0284c7; border-color: #38bdf8; }
-    .alert-list, .items-list, .sessions-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 240px; overflow: auto; }
-    .alert-item, .item-row, .session-row { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+    .alert-list, .items-list, .sessions-list, .audit-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 220px; overflow: auto; }
+    .alert-item, .item-row, .session-row, .audit-row { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+    .item-row { cursor: pointer; }
+    .item-row:hover { border-color: #38bdf8; }
+    .item-detail-box { background: #090d16; border: 1px solid #334155; border-radius: 8px; padding: 10px; margin-bottom: 10px; font-size: 12px; display: none; }
     .alert-meta { display: flex; flex-direction: column; gap: 3px; }
     .alert-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .muted { color: #94a3b8; font-size: 11px; }
     .badge { padding: 2px 7px; border-radius: 999px; font-size: 11px; background: #1e293b; border: 1px solid #475569; }
     .badge.open { color: #fbbf24; border-color: #d97706; }
     .badge.acknowledged { color: #38bdf8; border-color: #0284c7; }
-    .badge.resolved { color: #4ade80; border-color: #16a34a; }
-    .alert-actions { display: flex; gap: 6px; }
+    .badge.resolved, .badge.closed, .badge.completed { color: #4ade80; border-color: #16a34a; }
+    .alert-actions { display: flex; gap: 6px; align-items: center; }
     .alert-actions button { padding: 4px 9px; font-size: 11px; }
     .btn-ack { background: #0369a1; }
     .btn-res { background: #15803d; }
     .btn-res:hover { background: #166534; }
     details { margin-top: 10px; }
     summary { cursor: pointer; font-size: 12px; color: #94a3b8; }
-    .inline-form { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 10px; }
-    .inline-form input { flex: 1; min-width: 160px; margin: 0; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 8px 0 10px; }
+    .form-grid label { font-size: 11px; color: #cbd5e1; display: flex; flex-direction: column; gap: 3px; }
   </style>
 </head>
 <body>
@@ -80,7 +86,12 @@
 
       <h3 style="margin-top:16px;">Inventory Items</h3>
       <input id="itemSearch" class="field" placeholder="Search items by EPC, SKU, or status..." oninput="renderItemsList()" style="margin-bottom:8px;" />
+      <div id="itemDetailBox" class="item-detail-box"></div>
       <div id="itemsList" class="items-list"></div>
+
+      <h3 style="margin-top:16px;">Audit Logs (/audit-logs)</h3>
+      <input id="auditSearch" class="field" placeholder="Filter logs by action or entity ID..." oninput="renderAuditLogsList()" style="margin-bottom:8px;" />
+      <div id="auditLogsList" class="audit-list"></div>
     </div>
 
     <div class="card">
@@ -90,6 +101,7 @@
         <div class="kpi">Alerts: <strong id="kpiAlerts">-</strong></div>
         <div class="kpi">Open: <strong id="kpiOpenAlerts">-</strong></div>
         <div class="kpi">Sessions: <strong id="kpiSessions">-</strong></div>
+        <div class="kpi">Logs: <strong id="kpiLogs">-</strong></div>
       </div>
       <div class="filters" aria-label="Filter alerts">
         <button id="filterAll" type="button" class="active" onclick="setAlertFilter('all')">All</button>
@@ -108,10 +120,25 @@
       <div id="alertList" class="alert-list"></div>
 
       <h3 style="margin-top:16px;">Inventory Sessions (/inventory/sessions)</h3>
-      <div class="inline-form">
-        <input id="sessionName" placeholder="Session name (e.g. Cycle Count A1)" />
-        <button type="button" onclick="createInventorySession()">Start Session</button>
+      <div class="form-grid">
+        <label>
+          Warehouse ID (UUID)
+          <input id="sessionWarehouseId" placeholder="22222222-2222-4222-8222-222222222201" />
+        </label>
+        <label>
+          Zone ID (UUID)
+          <input id="sessionZoneId" placeholder="33333333-3333-4333-8333-333333333301" />
+        </label>
+        <label>
+          Started By (UUID)
+          <input id="sessionStartedBy" placeholder="44444444-4444-4444-8444-444444444401" />
+        </label>
+        <label>
+          Expected Count (Optional)
+          <input id="sessionExpectedCount" type="number" min="0" placeholder="10" />
+        </label>
       </div>
+      <button type="button" onclick="createInventorySession()">Start Session</button>
       <div id="sessionsList" class="sessions-list"></div>
 
       <details>
@@ -132,6 +159,7 @@
     let cachedItems = null;
     let cachedAlerts = null;
     let cachedSessions = null;
+    let cachedLogs = null;
     let autoRefreshTimer = null;
 
     function initInputsFromStorage() {
@@ -139,6 +167,17 @@
       const rEl = document.getElementById("readerIdInput");
       if (tEl) tEl.value = localStorage.getItem("nexus_tenant_id") || DEFAULT_TENANT_ID;
       if (rEl) rEl.value = localStorage.getItem("nexus_reader_id") || DEFAULT_READER_ID;
+    }
+
+    function autofillSessionIdsFromExisting() {
+      if (!Array.isArray(cachedSessions) || cachedSessions.length === 0) return;
+      const latest = cachedSessions[0];
+      const wEl = document.getElementById("sessionWarehouseId");
+      const zEl = document.getElementById("sessionZoneId");
+      const uEl = document.getElementById("sessionStartedBy");
+      if (wEl && !wEl.value.trim() && latest.warehouse_id) wEl.value = latest.warehouse_id;
+      if (zEl && !zEl.value.trim() && latest.zone_id) zEl.value = latest.zone_id;
+      if (uEl && !uEl.value.trim() && latest.started_by) uEl.value = latest.started_by;
     }
 
     function saveContext() {
@@ -203,7 +242,7 @@
       }
     }
 
-    function updateKpis(items, alerts, sessions) {
+    function updateKpis(items, alerts, sessions, logs) {
       document.getElementById("kpiItems").textContent = Array.isArray(items) ? items.length : "-";
       document.getElementById("kpiAlerts").textContent = Array.isArray(alerts) ? alerts.length : "-";
       document.getElementById("kpiOpenAlerts").textContent = Array.isArray(alerts)
@@ -211,6 +250,8 @@
         : "-";
       const sEl = document.getElementById("kpiSessions");
       if (sEl) sEl.textContent = Array.isArray(sessions) ? sessions.length : "-";
+      const lEl = document.getElementById("kpiLogs");
+      if (lEl) lEl.textContent = Array.isArray(logs) ? logs.length : "-";
     }
 
     function setAlertFilter(filter) {
@@ -244,6 +285,34 @@
       });
     }
 
+    function useItemEpcForRead(epc) {
+      const epcInput = document.getElementById("epc");
+      if (epcInput && epc) {
+        epcInput.value = epc;
+        epcInput.focus();
+      }
+    }
+
+    function showItemDetail(index) {
+      const box = document.getElementById("itemDetailBox");
+      if (!box || !Array.isArray(cachedItems) || !cachedItems[index]) return;
+      const it = cachedItems[index];
+      const epc = it.epc || "-";
+      box.style.display = "block";
+      box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <strong>Item Details: <code dir="ltr">${epc}</code></strong>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="mini" onclick="useItemEpcForRead('${epc}')">Load into Simulator</button>
+            <button type="button" class="mini secondary" onclick="document.getElementById('itemDetailBox').style.display='none'">Close</button>
+          </div>
+        </div>
+        <div class="muted">
+          ID: ${it.id || "-"} • SKU: ${it.sku || it.name || "-"} • Status: ${it.status || "-"} • Zone: ${it.zone_id || "-"} • Last Seen: ${it.last_seen_at || "-"}
+        </div>
+      `;
+    }
+
     function renderItemsList() {
       const container = document.getElementById("itemsList");
       if (!container) return;
@@ -252,23 +321,23 @@
         return;
       }
       const q = ((document.getElementById("itemSearch") && document.getElementById("itemSearch").value) || "").trim().toLowerCase();
-      const filtered = cachedItems.filter(it => {
+      const indexed = cachedItems.map((it, idx) => ({ it, idx })).filter(({ it }) => {
         if (!it) return false;
         if (!q) return true;
         return String(it.epc || "").toLowerCase().includes(q)
           || String(it.sku || it.name || "").toLowerCase().includes(q)
           || String(it.status || "").toLowerCase().includes(q);
       });
-      if (filtered.length === 0) {
+      if (indexed.length === 0) {
         container.innerHTML = `<div class="item-row"><span class="muted">No matching items.</span></div>`;
         return;
       }
-      container.innerHTML = filtered.slice(0, 20).map(it => {
+      container.innerHTML = indexed.slice(0, 20).map(({ it, idx }) => {
         const epc = it.epc || "-";
         const label = it.sku || it.name || it.id || "";
         const st = it.status || "-";
         return `
-          <div class="item-row">
+          <div class="item-row" onclick="showItemDetail(${idx})" title="Click for item details">
             <div>
               <code dir="ltr">${epc}</code>
               ${label ? `<span class="muted"> — ${label}</span>` : ""}
@@ -329,28 +398,80 @@
         return;
       }
       container.innerHTML = cachedSessions.slice(0, 15).map(s => {
-        const name = s.name || s.title || String(s.id || "").slice(0, 8);
-        const st = s.status || "active";
+        const id = String(s.id || "");
+        const shortId = id.slice(0, 8);
+        const zoneShort = String(s.zone_id || "").slice(0, 8);
+        const exp = s.expected_count !== undefined && s.expected_count !== null ? ` • Exp: ${s.expected_count}` : "";
+        const sc = s.scanned_count !== undefined && s.scanned_count !== null ? ` • Scanned: ${s.scanned_count}` : "";
+        const st = String(s.status || "active");
+        const isClosed = ["closed", "completed", "cancelled"].includes(st.toLowerCase());
         return `
           <div class="session-row">
             <div>
-              <strong>${name}</strong>
-              <span class="muted"> • ${String(s.id || "").slice(0, 8)}</span>
+              <strong>Session ${shortId}</strong>
+              <span class="muted"> • Zone: ${zoneShort}${sc}${exp}</span>
             </div>
-            <span class="badge">${st}</span>
+            <div class="alert-actions">
+              <span class="badge ${st.toLowerCase()}">${st}</span>
+              ${!isClosed && id ? `<button type="button" class="warn" onclick="closeInventorySession('${id}')">Close Session</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderAuditLogsList() {
+      const container = document.getElementById("auditLogsList");
+      if (!container) return;
+      if (!Array.isArray(cachedLogs)) {
+        container.innerHTML = `<div class="audit-row"><span class="muted">Audit logs unavailable or empty.</span></div>`;
+        return;
+      }
+      const q = ((document.getElementById("auditSearch") && document.getElementById("auditSearch").value) || "").trim().toLowerCase();
+      const filtered = cachedLogs.filter(log => {
+        if (!log) return false;
+        if (!q) return true;
+        return String(log.action || log.event_type || "").toLowerCase().includes(q)
+          || String(log.entity_type || "").toLowerCase().includes(q)
+          || String(log.entity_id || "").toLowerCase().includes(q);
+      });
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="audit-row"><span class="muted">No matching audit logs.</span></div>`;
+        return;
+      }
+      container.innerHTML = filtered.slice(0, 20).map(log => {
+        const action = log.action || log.event_type || "event";
+        const entity = log.entity_type ? `${log.entity_type}:${String(log.entity_id || "").slice(0, 8)}` : "";
+        const ts = log.created_at ? String(log.created_at).replace("T", " ").slice(0, 19) : "";
+        return `
+          <div class="audit-row">
+            <div>
+              <strong>${action}</strong>
+              ${entity ? `<span class="muted"> • ${entity}</span>` : ""}
+            </div>
+            <span class="muted">${ts}</span>
           </div>
         `;
       }).join("");
     }
 
     function renderDataView() {
-      if (cachedItems === null && cachedAlerts === null && cachedSessions === null) return;
+      if (cachedItems === null && cachedAlerts === null && cachedSessions === null && cachedLogs === null) return;
       const filteredAlerts = getFilteredAlerts();
       renderAlertList(filteredAlerts);
       renderItemsList();
       renderSessionsList();
+      renderAuditLogsList();
       document.getElementById("dataView").textContent = JSON.stringify(
-        { alertFilter: currentAlertFilter, typeFilter: currentAlertTypeFilter, epcFilter: currentEpcFilter, items: cachedItems, alerts: filteredAlerts, sessions: cachedSessions },
+        {
+          alertFilter: currentAlertFilter,
+          typeFilter: currentAlertTypeFilter,
+          epcFilter: currentEpcFilter,
+          items: cachedItems,
+          alerts: filteredAlerts,
+          sessions: cachedSessions,
+          auditLogs: cachedLogs
+        },
         null,
         2
       );
@@ -359,35 +480,65 @@
     async function loadAll() {
       await checkHealth();
       try {
-        const [itemsRes, alertsRes, sessionsRes] = await Promise.all([
+        const [itemsRes, alertsRes, sessionsRes, logsRes] = await Promise.all([
           fetch(`${API}/items`, { headers: apiHeaders(), cache: "no-store" }),
           fetch(`${API}/alerts`, { headers: apiHeaders(), cache: "no-store" }),
-          fetch(`${API}/inventory/sessions`, { headers: apiHeaders(), cache: "no-store" }).catch(() => null)
+          fetch(`${API}/inventory/sessions`, { headers: apiHeaders(), cache: "no-store" }).catch(() => null),
+          fetch(`${API}/audit-logs`, { headers: apiHeaders(), cache: "no-store" }).catch(() => null)
         ]);
         cachedItems = itemsRes.ok ? await itemsRes.json() : `Status ${itemsRes.status}`;
         cachedAlerts = alertsRes.ok ? await alertsRes.json() : `Status ${alertsRes.status}`;
         cachedSessions = sessionsRes && sessionsRes.ok ? await sessionsRes.json() : null;
-        updateKpis(cachedItems, cachedAlerts, cachedSessions);
+        cachedLogs = logsRes && logsRes.ok ? await logsRes.json() : null;
+        autofillSessionIdsFromExisting();
+        updateKpis(cachedItems, cachedAlerts, cachedSessions, cachedLogs);
         renderDataView();
       } catch (err) {
-        updateKpis(null, null, null);
+        updateKpis(null, null, null, null);
         document.getElementById("dataView").textContent = "Fetch Error: " + (err && err.message ? err.message : String(err));
       }
     }
 
     async function createInventorySession() {
       saveContext();
-      const input = document.getElementById("sessionName");
-      const name = (input && input.value ? input.value : "").trim() || `Cycle Count ${new Date().toISOString().slice(0, 16)}`;
+      const warehouse_id = (document.getElementById("sessionWarehouseId").value || "").trim();
+      const zone_id = (document.getElementById("sessionZoneId").value || "").trim();
+      const started_by = (document.getElementById("sessionStartedBy").value || "").trim();
+      const expRaw = (document.getElementById("sessionExpectedCount").value || "").trim();
+
+      if (!warehouse_id || !zone_id || !started_by) {
+        document.getElementById("sendResult").textContent = "Please fill Warehouse ID, Zone ID, and Started By (UUIDs).";
+        return;
+      }
+
+      const payload = { warehouse_id, zone_id, started_by };
+      if (expRaw !== "") payload.expected_count = Number(expRaw);
+
       try {
         const res = await fetch(`${API}/inventory/sessions`, {
           method: "POST",
           headers: apiHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({ name })
+          body: JSON.stringify(payload)
         });
         const txt = await res.text();
         document.getElementById("sendResult").textContent = `POST /inventory/sessions -> HTTP ${res.status}\n${txt}`;
-        if (res.ok && input) input.value = "";
+        if (res.ok) document.getElementById("sessionExpectedCount").value = "";
+        await loadAll();
+      } catch (err) {
+        document.getElementById("sendResult").textContent = String(err);
+      }
+    }
+
+    async function closeInventorySession(sessionId) {
+      if (!sessionId) return;
+      saveContext();
+      try {
+        const res = await fetch(`${API}/inventory/sessions/${sessionId}/close`, {
+          method: "POST",
+          headers: apiHeaders()
+        });
+        const txt = await res.text();
+        document.getElementById("sendResult").textContent = `POST /inventory/sessions/${sessionId}/close -> HTTP ${res.status}\n${txt}`;
         await loadAll();
       } catch (err) {
         document.getElementById("sendResult").textContent = String(err);
