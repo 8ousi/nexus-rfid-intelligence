@@ -12,12 +12,16 @@
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; }
     button { background: #0284c7; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; }
     button:hover { background: #0369a1; }
+    button.active { background: #0ea5e9; outline: 2px solid #7dd3fc; }
     input { width: 100%; padding: 8px; margin: 6px 0 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; box-sizing: border-box; }
     pre { background: #090d16; padding: 12px; border-radius: 8px; overflow: auto; max-height: 260px; font-size: 12px; direction: ltr; text-align: left; }
     .ok { color: #4ade80; }
     .kpis { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
     .kpi { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; font-size: 12px; color: #cbd5e1; }
     .kpi strong { color: #38bdf8; }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
+    .filters button { padding: 5px 10px; font-size: 12px; background: #1e293b; border: 1px solid #475569; }
+    .filters button.active { background: #0284c7; border-color: #38bdf8; }
   </style>
 </head>
 <body>
@@ -43,6 +47,11 @@
         <div class="kpi">التنبيهات: <strong id="kpiAlerts">-</strong></div>
         <div class="kpi">مفتوحة: <strong id="kpiOpenAlerts">-</strong></div>
       </div>
+      <div class="filters" aria-label="فلترة التنبيهات">
+        <button id="filterAll" class="active" onclick="setAlertFilter('all')">الكل</button>
+        <button id="filterOpen" onclick="setAlertFilter('open')">مفتوحة</button>
+        <button id="filterResolved" onclick="setAlertFilter('resolved')">محلولة</button>
+      </div>
       <pre id="dataView">جاري التحميل...</pre>
     </div>
   </div>
@@ -51,6 +60,9 @@
     const API = "http://127.0.0.1:8000";
     const DEFAULT_READER_ID = "55555555-5555-4555-8555-555555555501";
     const DEFAULT_TENANT_ID = "11111111-1111-4111-8111-111111111111";
+    let currentAlertFilter = "all";
+    let cachedItems = null;
+    let cachedAlerts = null;
 
     function getTenantId() {
       const el = document.getElementById("tenantIdInput");
@@ -81,6 +93,29 @@
         : "-";
     }
 
+    function setAlertFilter(filter) {
+      currentAlertFilter = filter;
+      document.getElementById("filterAll").classList.toggle("active", filter === "all");
+      document.getElementById("filterOpen").classList.toggle("active", filter === "open");
+      document.getElementById("filterResolved").classList.toggle("active", filter === "resolved");
+      renderDataView();
+    }
+
+    function renderDataView() {
+      if (cachedItems === null && cachedAlerts === null) return;
+      const filteredAlerts = Array.isArray(cachedAlerts)
+        ? (currentAlertFilter === "all"
+            ? cachedAlerts
+            : cachedAlerts.filter(a => a && a.status === currentAlertFilter))
+        : cachedAlerts;
+
+      document.getElementById("dataView").textContent = JSON.stringify(
+        { alertFilter: currentAlertFilter, items: cachedItems, alerts: filteredAlerts },
+        null,
+        2
+      );
+    }
+
     async function loadAll() {
       checkHealth();
       try {
@@ -88,10 +123,10 @@
           fetch(`${API}/items`, { headers: apiHeaders() }),
           fetch(`${API}/alerts`, { headers: apiHeaders() })
         ]);
-        const items = itemsRes.ok ? await itemsRes.json() : `Status ${itemsRes.status}`;
-        const alerts = alertsRes.ok ? await alertsRes.json() : `Status ${alertsRes.status}`;
-        updateKpis(items, alerts);
-        document.getElementById("dataView").textContent = JSON.stringify({ items, alerts }, null, 2);
+        cachedItems = itemsRes.ok ? await itemsRes.json() : `Status ${itemsRes.status}`;
+        cachedAlerts = alertsRes.ok ? await alertsRes.json() : `Status ${alertsRes.status}`;
+        updateKpis(cachedItems, cachedAlerts);
+        renderDataView();
       } catch (err) {
         updateKpis(null, null);
         document.getElementById("dataView").textContent = String(err);
