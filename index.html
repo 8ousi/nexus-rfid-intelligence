@@ -93,7 +93,13 @@ function apiHeaders(extra = {}) {
           body: JSON.stringify(payload)
         });
         const txt = await res.text();
-        document.getElementById("sendResult").textContent = `HTTP ${res.status}:\n${txt}`;
+        let summary = `HTTP ${res.status}`;
+        try {
+          const parsed = JSON.parse(txt);
+          if (parsed && parsed.outcome) summary += ` | outcome: ${parsed.outcome}`;
+          if (parsed && parsed.alert_id) summary += ` | alert_id: ${parsed.alert_id}`;
+        } catch {}
+        document.getElementById("sendResult").textContent = `${summary}\n${txt}`;
         loadAll();
       } catch (err) {
         document.getElementById("sendResult").textContent = String(err);
