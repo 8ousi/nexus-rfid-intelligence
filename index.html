@@ -572,6 +572,20 @@
         container.innerHTML = `<div class="session-row"><span class="muted">No inventory sessions match this filter.</span></div>`;
         return;
       }
+      
+      function formatSessionVariance(sess) {
+        if (!sess || sess.expected_count === null || sess.expected_count === undefined) return "";
+        const scanned = Number(sess.scanned_count ?? 0);
+        const expected = Number(sess.expected_count ?? 0);
+        const diff = scanned - expected;
+        const sign = diff > 0 ? "+" : "";
+        return ` ? Var: ${sign}${diff} (${scanned}/${expected})`;
+      }
+      function sessionVarianceBadge(sess) {
+        const v = formatSessionVariance(sess);
+        return v ? `<span class="muted">${v}</span>` : "";
+      }
+
       container.innerHTML = filtered.slice(0, 15).map(s => {
         const id = String(s.id || "");
         const shortId = id.slice(0, 8);
