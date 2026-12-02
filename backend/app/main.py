@@ -1370,3 +1370,223 @@ def normalize_json(row: dict[str, Any], key: str) -> dict[str, Any]:
     if isinstance(value, str):
         row[key] = json.loads(value)
     return row
+
+# ==============================================================================
+# ENTERPRISE RFID INTELLIGENCE EXTENSIONS (EPCIS, ANALYTICS, REAL-TIME SSE, DB INDEXES)
+# ==============================================================================
+import asyncio
+import json as _json
+from fastapi.responses import StreamingResponse
+
+
+def classify_epc_standard(epc: str) -> dict:
+    clean = (epc or "").strip().upper()
+    if clean.startswith("3034") or clean.startswith("3035") or "SGTIN" in clean:
+        standard = "GS1 SGTIN-96"
+    elif clean.startswith("3114") or "SSCC" in clean:
+        standard = "GS1 SSCC-96"
+    elif clean.startswith("3414") or "GIAI" in clean:
+        standard = "GS1 GIAI-96"
+    elif len(clean) == 24 and all(c in "0123456789ABCDEF" for c in clean):
+        standard = "EPC Gen2 96-bit Hex"
+    else:
+        standard = "Enterprise Custom EPC"
+    return {"epc": clean, "gs1_standard": standard, "bit_length": len(clean) * 4}
+
+
+def classify_rssi_quality(rssi: int | float | None) -> str:
+    if rssi is None:
+        return "Unknown"
+    if rssi >= -52:
+        return "Excellent"
+    if rssi >= -67:
+        return "Good"
+    return "Weak"
+
+
+def ensure_enterprise_indexes(conn) -> list[str]:
+    statements = [
+        "CREATE INDEX IF NOT EXISTS idx_raw_reads_tenant_epc_obs ON raw_reads (tenant_id, epc, observed_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_alerts_tenant_status_raised ON alerts (tenant_id, status, raised_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_audit_logs_tenant_created ON audit_logs (tenant_id, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_items_tenant_zone_status ON items (tenant_id, current_zone_id, status)",
+    ]
+    applied = []
+    with conn.cursor() as cur:
+        for stmt in statements:
+            cur.execute(stmt)
+            applied.append(stmt.split("IF NOT EXISTS ")[1].split(" ON ")[0])
+    conn.commit()
+    return applied
+
+
+@app.get("/analytics/overview")
+def get_analytics_overview(conn: Conn, tenant_id: TenantId) -> dict:
+    indexes_ready = ensure_enterprise_indexes(conn)
+
+    item_stats = fetch_one(
+        conn,
+        """
+        SELECT
+            COUNT(*) AS total_items,
+            COUNT(*) FILTER (WHERE status = 'in_stock') AS in_stock_items,
+            COUNT(*) FILTER (WHERE status = 'missing') AS missing_items,
+            COUNT(*) FILTER (WHERE status = 'in_transit') AS in_transit_items
+        FROM items
+        WHERE tenant_id = %s
+        """,
+        (tenant_id,),
+    ) or {"total_items": 0, "in_stock_items": 0, "missing_items": 0, "in_transit_items": 0}
+
+    total_items = int(item_stats["total_items"] or 0)
+    missing_items = int(item_stats["missing_items"] or 0)
+    stock_accuracy = round(((total_items - missing_items) / total_items) * 100, 2) if total_items > 0 else 100.0
+
+    alert_stats = fetch_one(
+        conn,
+        """
+        SELECT
+            COUNT(*) AS total_alerts,
+            COUNT(*) FILTER (WHERE status = 'open') AS open_alerts,
+            COUNT(*) FILTER (WHERE status = 'acknowledged') AS acknowledged_alerts,
+            COUNT(*) FILTER (WHERE status = 'resolved') AS resolved_alerts,
+            ROUND(AVG(EXTRACT(EPOCH FROM (resolved_at - raised_at)) / 60.0)
+                  FILTER (WHERE resolved_at IS NOT NULL AND raised_at IS NOT NULL)::numeric, 2) AS mttr_minutes
+        FROM alerts
+        WHERE tenant_id = %s
+        """,
+        (tenant_id,),
+    ) or {"total_alerts": 0, "open_alerts": 0, "acknowledged_alerts": 0, "resolved_alerts": 0, "mttr_minutes": None}
+
+    read_stats = fetch_one(
+        conn,
+        """
+        SELECT
+            COUNT(*) AS total_reads,
+            COUNT(*) FILTER (WHERE observed_at >= NOW() - INTERVAL '24 hours') AS reads_last_24h,
+            ROUND(AVG(rssi)::numeric, 1) AS avg_rssi
+        FROM raw_reads
+        WHERE tenant_id = %s
+        """,
+        (tenant_id,),
+    ) or {"total_reads": 0, "reads_last_24h": 0, "avg_rssi": None}
+
+    zone_occupancy = fetch_all(
+        conn,
+        """
+        SELECT
+            z.id AS zone_id,
+            z.name AS zone_name,
+            z.code AS zone_code,
+            z.zone_type,
+            COUNT(i.id) AS item_count
+        FROM zones AS z
+        LEFT JOIN items AS i
+          ON i.tenant_id = z.tenant_id
+         AND i.current_zone_id = z.id
+        WHERE z.tenant_id = %s
+        GROUP BY z.id, z.name, z.code, z.zone_type
+        ORDER BY item_count DESC, z.name ASC
+        """,
+        (tenant_id,),
+    )
+
+    recent_reads = fetch_all(
+        conn,
+        """
+        SELECT epc, rssi, observed_at, reader_id, antenna_port
+        FROM raw_reads
+        WHERE tenant_id = %s
+        ORDER BY observed_at DESC
+        LIMIT 10
+        """,
+        (tenant_id,),
+    )
+
+    epcis_feed = []
+    for rd in recent_reads:
+        epc_meta = classify_epc_standard(rd["epc"])
+        epcis_feed.append({
+            "epcis_type": "ObjectEvent",
+            "action": "OBSERVE",
+            "epc": epc_meta["epc"],
+            "gs1_standard": epc_meta["gs1_standard"],
+            "rssi": rd["rssi"],
+            "signal_quality": classify_rssi_quality(rd["rssi"]),
+            "reader_id": str(rd["reader_id"]),
+            "antenna_port": rd["antenna_port"],
+            "observed_at": rd["observed_at"].isoformat() if rd["observed_at"] else None,
+        })
+
+    return {
+        "kpis": {
+            "stock_accuracy_pct": stock_accuracy,
+            "total_items": total_items,
+            "in_stock_items": int(item_stats["in_stock_items"] or 0),
+            "missing_items": missing_items,
+            "in_transit_items": int(item_stats["in_transit_items"] or 0),
+            "total_alerts": int(alert_stats["total_alerts"] or 0),
+            "open_alerts": int(alert_stats["open_alerts"] or 0),
+            "acknowledged_alerts": int(alert_stats["acknowledged_alerts"] or 0),
+            "resolved_alerts": int(alert_stats["resolved_alerts"] or 0),
+            "mttr_minutes": float(alert_stats["mttr_minutes"]) if alert_stats["mttr_minutes"] is not None else 0.0,
+            "total_reads": int(read_stats["total_reads"] or 0),
+            "reads_last_24h": int(read_stats["reads_last_24h"] or 0),
+            "avg_rssi_dbm": float(read_stats["avg_rssi"]) if read_stats["avg_rssi"] is not None else None,
+        },
+        "zone_occupancy": zone_occupancy,
+        "epcis_telemetry_sample": epcis_feed,
+        "db_indexes": indexes_ready,
+    }
+
+
+@app.get("/stream/events")
+async def stream_realtime_events(tenant_id: TenantId, max_ticks: int = Query(default=0, ge=0, le=10)):
+    async def event_generator():
+        ticks = 0
+        while True:
+            gen = get_conn()
+            conn = next(gen)
+            try:
+                latest_read = fetch_one(
+                    conn,
+                    """
+                    SELECT id, epc, rssi, observed_at, reader_id, antenna_port
+                    FROM raw_reads
+                    WHERE tenant_id = %s
+                    ORDER BY observed_at DESC
+                    LIMIT 1
+                    """,
+                    (tenant_id,),
+                )
+                open_alerts = fetch_one(
+                    conn,
+                    """
+                    SELECT COUNT(*) AS cnt
+                    FROM alerts
+                    WHERE tenant_id = %s AND status = 'open'
+                    """,
+                    (tenant_id,),
+                )
+            finally:
+                gen.close()
+
+            payload = {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "open_alerts": int((open_alerts or {}).get("cnt", 0)),
+                "latest_read": {
+                    "id": str(latest_read["id"]),
+                    "epc": latest_read["epc"],
+                    "gs1_standard": classify_epc_standard(latest_read["epc"])["gs1_standard"],
+                    "rssi": latest_read["rssi"],
+                    "signal_quality": classify_rssi_quality(latest_read["rssi"]),
+                    "observed_at": latest_read["observed_at"].isoformat() if latest_read["observed_at"] else None,
+                } if latest_read else None,
+            }
+            yield f"event: telemetry\ndata: {_json.dumps(payload)}\n\n"
+            ticks += 1
+            if max_ticks and ticks >= max_ticks:
+                break
+            await asyncio.sleep(3)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
