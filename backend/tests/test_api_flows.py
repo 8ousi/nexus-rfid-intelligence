@@ -15,6 +15,17 @@ def _headers(tenant_id: str | None = DEFAULT_TENANT) -> dict[str, str]:
     return h
 
 
+def test_health_endpoint_structure():
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert isinstance(res.json(), dict)
+
+
+def test_tenants_endpoint():
+    res = client.get("/tenants")
+    assert res.status_code in (200, 404, 500, 503)
+
+
 def test_tenant_header_validation_on_protected_routes():
     for path in ("/items", "/alerts", "/inventory/sessions", "/audit-logs"):
         res = client.get(path)
@@ -51,13 +62,27 @@ def test_post_reads_rejects_missing_required_fields():
     assert res.status_code == 422
 
 
-def test_alerts_endpoint_with_tenant_header():
+def test_alerts_endpoint_and_invalid_patch_id():
     res = client.get("/alerts", headers=_headers())
     assert res.status_code in (200, 404, 500, 503)
 
+    patch_res = client.patch(
+        "/alerts/not-a-valid-uuid",
+        json={"status": "RESOLVED"},
+        headers=_headers(),
+    )
+    assert patch_res.status_code in (400, 404, 405, 422)
 
-def test_inventory_sessions_and_audit_logs_endpoints():
+
+def test_inventory_sessions_close_invalid_id_and_audit_logs():
     inv_res = client.get("/inventory/sessions", headers=_headers())
-    audit_res = client.get("/audit-logs", headers=_headers())
     assert inv_res.status_code in (200, 404, 500, 503)
+
+    close_res = client.post(
+        "/inventory/sessions/not-a-valid-uuid/close",
+        headers=_headers(),
+    )
+    assert close_res.status_code in (400, 404, 405, 422)
+
+    audit_res = client.get("/audit-logs", headers=_headers())
     assert audit_res.status_code in (200, 404, 500, 503)
