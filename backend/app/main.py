@@ -1,0 +1,1262 @@
+"""NEXUS RFID INTELLIGENCE HTTP API."""
+
+from __future__ import annotations
+from fastapi.middleware.cors import CORSMiddleware
+
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Annotated, Any
+from uuid import UUID
+
+import psycopg2
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+from psycopg2.extensions import connection as PgConnection
+from psycopg2.extras import Json
+from pydantic import BaseModel, Field, field_validator
+
+from app.db import connect, execute, execute_returning, fetch_all, fetch_one, get_conn
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
+app = FastAPI(
+    title="NEXUS RFID INTELLIGENCE",
+    version="1.0.0",
+    description=(
+        "Multi-tenant RFID operations. Send header X-Tenant-Id on every route "
+        "except /health. /tenants accepts the header as an optional filter."
+    ),
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+Conn = Annotated[PgConnection, Depends(get_conn)]
+ITEM_STATUSES = (
+    "in_stock",
+    "in_transit",
+    "reserved",
+    "staged",
+    "exited",
+    "missing",
+    "quarantined",
+    "retired",
+)
+MOVABLE_STATUSES = ("in_stock", "in_transit", "reserved", "staged")
+
+
+def jsonable(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [jsonable(item) for item in value]
+    if isinstance(value, UUID):
+        return str(value)
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return value
+
+
+def require_tenant(
+    conn: Conn,
+    x_tenant_id: Annotated[UUID, Header(alias="X-Tenant-Id")],
+) -> UUID:
+    row = fetch_one(conn, "SELECT id FROM tenants WHERE id = %s", (x_tenant_id,))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    return x_tenant_id
+
+
+def optional_tenant(
+    x_tenant_id: Annotated[UUID | None, Header(alias="X-Tenant-Id")] = None,
+) -> UUID | None:
+    return x_tenant_id
+
+
+TenantId = Annotated[UUID, Depends(require_tenant)]
+
+
+class TenantOut(BaseModel):
+    id: UUID
+    name: str
+    plan_type: str
+    status: str
+    created_at: datetime
+
+
+class WarehouseOut(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    name: str
+    location: str
+    timezone: str
+
+
+class ZoneOut(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    warehouse_id: UUID
+    code: str
+    name: str
+    zone_type: str
+
+
+class ProductOut(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    sku: str
+    name: str
+    category: str
+    unit_type: str
+    created_at: datetime
+
+
+class ItemOut(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    product_id: UUID
+    warehouse_id: UUID
+    current_zone_id: UUID | None
+    parent_item_id: UUID | None
+    serial_number: str | None
+    packaging_level: str
+    status: str
+    last_seen_at: datetime | None
+
+
+class TagOut(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    epc: str
+    item_id: UUID | None
+    tag_status: str
+    assigned_at: datetime | None
+
+
+class InventorySessionOut(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    warehouse_id: UUID
+    zone_id: UUID
+    started_by: UUID
+    status: str
+    expected_count: int
+    matched_count: int
+    started_at: datetime
+    closed_at: datetime | None
+
+
+class InventorySessionCreate(BaseModel):
+    warehouse_id: UUID
+    zone_id: UUID
+    started_by: UUID
+    expected_count: int | None = Field(default=None, ge=0)
+
+
+class AlertUpdate(BaseModel):
+    status: str
+    actor_user_id: UUID | None = None
+
+
+class AlertOut(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    alert_type: str
+    severity: str
+    status: str
+    warehouse_id: UUID | None
+    zone_id: UUID | None
+    item_id: UUID | None
+    epc: str | None
+    reader_id: UUID | None
+    business_event_id: UUID | None
+    title: str
+    description: str
+    evidence: dict[str, Any]
+    raised_at: datetime
+    acknowledged_by: UUID | None
+    acknowledged_at: datetime | None
+    resolved_by: UUID | None
+    resolved_at: datetime | None
+
+
+class AuditLogOut(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    actor_user_id: UUID | None
+    action: str
+    entity_type: str
+    entity_id: UUID
+    old_values: dict[str, Any] | None
+    new_values: dict[str, Any] | None
+    ip_address: str | None
+    occurred_at: datetime
+
+
+class ReadIn(BaseModel):
+    epc: str
+    reader_id: UUID
+    antenna_port: int = Field(ge=1, le=32)
+    rssi: int = Field(ge=-120, le=0)
+    observed_at: datetime | None = None
+    session_id: UUID | None = None
+
+    @field_validator("epc")
+    @classmethod
+    def normalize_epc(cls, value: str) -> str:
+        epc = value.strip().upper()
+        if len(epc) < 16 or len(epc) > 32 or len(epc) % 2 != 0:
+            raise ValueError("EPC must be 16 to 32 hex characters with even length")
+        if any(char not in "0123456789ABCDEF" for char in epc):
+            raise ValueError("EPC must contain only hex characters")
+        return epc
+
+    @field_validator("observed_at")
+    @classmethod
+    def require_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("observed_at must include a timezone")
+        return value
+
+
+class ReadIngestResult(BaseModel):
+    raw_read_id: UUID
+    item_id: UUID | None
+    event_id: UUID | None
+    alert_id: UUID | None
+    outcome: str
+
+
+@app.exception_handler(psycopg2.Error)
+def handle_database_error(_request: Request, exc: psycopg2.Error) -> JSONResponse:
+    primary = exc.diag.message_primary if exc.diag is not None else None
+    if exc.pgcode is None:
+        status = 503
+    elif exc.pgcode == "23505":
+        status = 409
+    else:
+        status = 400
+    return JSONResponse(
+        status_code=status,
+        content={"detail": primary or "Database request failed"},
+    )
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    if not os.getenv("DATABASE_URL", "").strip():
+        raise HTTPException(status_code=500, detail="DATABASE_URL is not set")
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1")
+    finally:
+        conn.close()
+    return {"status": "ok", "database": "connected"}
+
+
+@app.get("/tenants", response_model=list[TenantOut])
+def list_tenants(conn: Conn, tenant_id: Annotated[UUID | None, Depends(optional_tenant)]) -> list[dict]:
+    if tenant_id is None:
+        return fetch_all(
+            conn,
+            """
+            SELECT id, name, plan_type, status, created_at
+            FROM tenants
+            ORDER BY name
+            """,
+        )
+    row = fetch_one(
+        conn,
+        """
+        SELECT id, name, plan_type, status, created_at
+        FROM tenants
+        WHERE id = %s
+        """,
+        (tenant_id,),
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    return [row]
+
+
+@app.get("/warehouses", response_model=list[WarehouseOut])
+def list_warehouses(conn: Conn, tenant_id: TenantId) -> list[dict]:
+    return fetch_all(
+        conn,
+        """
+        SELECT id, tenant_id, name, location, timezone
+        FROM warehouses
+        WHERE tenant_id = %s
+        ORDER BY name
+        """,
+        (tenant_id,),
+    )
+
+
+@app.get("/zones", response_model=list[ZoneOut])
+def list_zones(
+    conn: Conn,
+    tenant_id: TenantId,
+    warehouse_id: UUID | None = None,
+) -> list[dict]:
+    clauses = ["tenant_id = %s"]
+    params: list[Any] = [tenant_id]
+    if warehouse_id is not None:
+        clauses.append("warehouse_id = %s")
+        params.append(warehouse_id)
+    return fetch_all(
+        conn,
+        f"""
+        SELECT id, tenant_id, warehouse_id, code, name, zone_type
+        FROM zones
+        WHERE {" AND ".join(clauses)}
+        ORDER BY code
+        """,
+        tuple(params),
+    )
+
+
+@app.get("/products", response_model=list[ProductOut])
+def list_products(
+    conn: Conn,
+    tenant_id: TenantId,
+    category: str | None = None,
+) -> list[dict]:
+    clauses = ["tenant_id = %s"]
+    params: list[Any] = [tenant_id]
+    if category is not None:
+        clauses.append("category = %s")
+        params.append(category)
+    return fetch_all(
+        conn,
+        f"""
+        SELECT id, tenant_id, sku, name, category, unit_type, created_at
+        FROM products
+        WHERE {" AND ".join(clauses)}
+        ORDER BY sku
+        """,
+        tuple(params),
+    )
+
+
+@app.get("/items", response_model=list[ItemOut])
+def list_items(
+    conn: Conn,
+    tenant_id: TenantId,
+    warehouse_id: UUID | None = None,
+    status: str | None = Query(default=None, pattern="^(in_stock|in_transit|reserved|staged|exited|missing|quarantined|retired)$"),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[dict]:
+    clauses = ["tenant_id = %s"]
+    params: list[Any] = [tenant_id]
+    if warehouse_id is not None:
+        clauses.append("warehouse_id = %s")
+        params.append(warehouse_id)
+    if status is not None:
+        clauses.append("status = %s")
+        params.append(status)
+    params.extend([limit, offset])
+    return fetch_all(
+        conn,
+        f"""
+        SELECT id, tenant_id, product_id, warehouse_id, current_zone_id,
+               parent_item_id, serial_number, packaging_level, status, last_seen_at
+        FROM items
+        WHERE {" AND ".join(clauses)}
+        ORDER BY last_seen_at DESC NULLS LAST, serial_number
+        LIMIT %s OFFSET %s
+        """,
+        tuple(params),
+    )
+
+
+@app.get("/tags", response_model=list[TagOut])
+def list_tags(
+    conn: Conn,
+    tenant_id: TenantId,
+    epc: str | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[dict]:
+    clauses = ["tenant_id = %s"]
+    params: list[Any] = [tenant_id]
+    if epc is not None:
+        clauses.append("epc = %s")
+        params.append(epc.strip().upper())
+    params.extend([limit, offset])
+    return fetch_all(
+        conn,
+        f"""
+        SELECT id, tenant_id, epc, item_id, tag_status, assigned_at
+        FROM rfid_tags
+        WHERE {" AND ".join(clauses)}
+        ORDER BY epc
+        LIMIT %s OFFSET %s
+        """,
+        tuple(params),
+    )
+
+
+@app.get("/inventory/sessions", response_model=list[InventorySessionOut])
+def list_inventory_sessions(
+    conn: Conn,
+    tenant_id: TenantId,
+    warehouse_id: UUID | None = None,
+    status: str | None = Query(default=None, pattern="^(open|counting|reconciling|closed|cancelled)$"),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[dict]:
+    clauses = ["tenant_id = %s"]
+    params: list[Any] = [tenant_id]
+    if warehouse_id is not None:
+        clauses.append("warehouse_id = %s")
+        params.append(warehouse_id)
+    if status is not None:
+        clauses.append("status = %s")
+        params.append(status)
+    params.extend([limit, offset])
+    return fetch_all(
+        conn,
+        f"""
+        SELECT id, tenant_id, warehouse_id, zone_id, started_by, status,
+               expected_count, matched_count, started_at, closed_at
+        FROM inventory_sessions
+        WHERE {" AND ".join(clauses)}
+        ORDER BY started_at DESC
+        LIMIT %s OFFSET %s
+        """,
+        tuple(params),
+    )
+
+
+@app.post("/inventory/sessions/{session_id}/close", response_model=InventorySessionOut)
+def close_inventory_session(
+    session_id: UUID,
+    conn: Conn,
+    tenant_id: TenantId,
+) -> InventorySessionOut:
+    existing = fetch_one(
+        conn,
+        """
+        SELECT id, status
+        FROM inventory_sessions
+        WHERE tenant_id = %s AND id = %s
+        """,
+        (str(tenant_id), str(session_id)),
+    )
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Inventory session not found")
+    row = execute_returning(
+        conn,
+        """
+        UPDATE inventory_sessions
+        SET status = 'closed',
+            closed_at = COALESCE(closed_at, NOW())
+        WHERE tenant_id = %s AND id = %s
+        RETURNING id, tenant_id, warehouse_id, zone_id, started_by,
+                  status, expected_count, matched_count, started_at, closed_at
+        """,
+        (str(tenant_id), str(session_id)),
+    )
+    write_audit(
+        conn,
+        tenant_id=tenant_id,
+        actor_user_id=None,
+        action="close_inventory_session",
+        entity_type="inventory_session",
+        entity_id=session_id,
+        new_values={"old_status": existing["status"], "status": "closed"},
+    )
+    return InventorySessionOut(**row)
+
+
+@app.post("/inventory/sessions", response_model=InventorySessionOut, status_code=201)
+def open_inventory_session(
+    body: InventorySessionCreate,
+    conn: Conn,
+    tenant_id: TenantId,
+) -> dict:
+    warehouse = fetch_one(
+        conn,
+        "SELECT id FROM warehouses WHERE id = %s AND tenant_id = %s",
+        (body.warehouse_id, tenant_id),
+    )
+    if warehouse is None:
+        raise HTTPException(status_code=404, detail="Warehouse not found")
+    zone = fetch_one(
+        conn,
+        "SELECT id, warehouse_id FROM zones WHERE id = %s AND tenant_id = %s",
+        (body.zone_id, tenant_id),
+    )
+    if zone is None:
+        raise HTTPException(status_code=404, detail="Zone not found")
+    if zone["warehouse_id"] != body.warehouse_id:
+        raise HTTPException(status_code=400, detail="Zone does not belong to the warehouse")
+    user = fetch_one(
+        conn,
+        "SELECT id FROM users WHERE id = %s AND tenant_id = %s",
+        (body.started_by, tenant_id),
+    )
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if body.expected_count is None:
+        counted = fetch_one(
+            conn,
+            """
+            SELECT count(*) AS expected_count
+            FROM items
+            WHERE tenant_id = %s
+              AND warehouse_id = %s
+              AND current_zone_id = %s
+              AND status NOT IN ('exited', 'retired')
+            """,
+            (tenant_id, body.warehouse_id, body.zone_id),
+        )
+        expected_count = int(counted["expected_count"]) if counted else 0
+    else:
+        expected_count = body.expected_count
+
+    session = execute_returning(
+        conn,
+        """
+        INSERT INTO inventory_sessions (
+            tenant_id, warehouse_id, zone_id, started_by, status,
+            expected_count, matched_count
+        )
+        VALUES (%s, %s, %s, %s, 'open', %s, 0)
+        RETURNING id, tenant_id, warehouse_id, zone_id, started_by, status,
+                  expected_count, matched_count, started_at, closed_at
+        """,
+        (tenant_id, body.warehouse_id, body.zone_id, body.started_by, expected_count),
+    )
+    write_audit(
+        conn,
+        tenant_id=tenant_id,
+        actor_user_id=body.started_by,
+        action="open_inventory_session",
+        entity_type="inventory_session",
+        entity_id=session["id"],
+        new_values=session,
+    )
+    return session
+
+
+@app.get("/alerts", response_model=list[AlertOut])
+def list_alerts(
+    conn: Conn,
+    tenant_id: TenantId,
+    status: str | None = Query(default=None, pattern="^(open|acknowledged|resolved)$"),
+    alert_type: str | None = Query(
+        default=None,
+        pattern="^(unauthorized_exit|missing_item|unknown_epc|reader_offline|zone_mismatch)$",
+    ),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[dict]:
+    clauses = ["tenant_id = %s"]
+    params: list[Any] = [tenant_id]
+    if status is not None:
+        clauses.append("status = %s")
+        params.append(status)
+    if alert_type is not None:
+        clauses.append("alert_type = %s")
+        params.append(alert_type)
+    params.extend([limit, offset])
+    rows = fetch_all(
+        conn,
+        f"""
+        SELECT id, tenant_id, alert_type, severity, status, warehouse_id, zone_id,
+               item_id, epc, reader_id, business_event_id, title, description,
+               evidence, raised_at, acknowledged_by, acknowledged_at, resolved_by, resolved_at
+        FROM alerts
+        WHERE {" AND ".join(clauses)}
+        ORDER BY raised_at DESC
+        LIMIT %s OFFSET %s
+        """,
+        tuple(params),
+    )
+    return [normalize_json(row, "evidence") for row in rows]
+
+
+@app.patch("/alerts/{alert_id}", response_model=AlertOut)
+def update_alert(
+    alert_id: UUID,
+    body: AlertUpdate,
+    conn: Conn,
+    tenant_id: TenantId,
+) -> AlertOut:
+    if body.status not in {"open", "acknowledged", "resolved"}:
+        raise HTTPException(status_code=400, detail="Invalid alert status")
+    existing = fetch_one(
+        conn,
+        """
+        SELECT id, status, acknowledged_by, acknowledged_at, resolved_by, resolved_at
+        FROM alerts
+        WHERE tenant_id = %s AND id = %s
+        """,
+        (str(tenant_id), str(alert_id)),
+    )
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    if body.status in {"acknowledged", "resolved"} and body.actor_user_id is None and existing["acknowledged_by"] is None:
+        raise HTTPException(
+            status_code=400,
+            detail="actor_user_id is required when acknowledging or resolving an alert",
+        )
+
+    actor_str = str(body.actor_user_id) if body.actor_user_id else None
+    row = execute_returning(
+        conn,
+        """
+        UPDATE alerts
+        SET status = %s,
+            acknowledged_by = CASE
+                WHEN %s = 'open' THEN NULL
+                WHEN %s IN ('acknowledged', 'resolved') THEN COALESCE(acknowledged_by, %s)
+                ELSE acknowledged_by
+            END,
+            acknowledged_at = CASE
+                WHEN %s = 'open' THEN NULL
+                WHEN %s IN ('acknowledged', 'resolved') THEN COALESCE(acknowledged_at, NOW())
+                ELSE acknowledged_at
+            END,
+            resolved_by = CASE
+                WHEN %s = 'resolved' THEN COALESCE(resolved_by, %s)
+                ELSE NULL
+            END,
+            resolved_at = CASE
+                WHEN %s = 'resolved' THEN COALESCE(resolved_at, NOW())
+                ELSE NULL
+            END
+        WHERE tenant_id = %s AND id = %s
+        RETURNING id, tenant_id, alert_type, severity, status, warehouse_id, zone_id,
+                  item_id, epc, reader_id, business_event_id, title, description,
+                  evidence, raised_at, acknowledged_by, acknowledged_at,
+                  resolved_by, resolved_at
+        """,
+        (
+            body.status,
+            body.status,
+            body.status, actor_str,
+            body.status,
+            body.status,
+            body.status, actor_str,
+            body.status,
+            str(tenant_id), str(alert_id),
+        ),
+    )
+    write_audit(
+        conn,
+        tenant_id=tenant_id,
+        actor_user_id=body.actor_user_id,
+        action="update_alert",
+        entity_type="alert",
+        entity_id=alert_id,
+        new_values={"old_status": existing["status"], "status": body.status},
+    )
+    return AlertOut(**row)
+
+
+@app.get("/audit-logs", response_model=list[AuditLogOut])
+def list_audit_logs(
+    conn: Conn,
+    tenant_id: TenantId,
+    entity_type: str | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[dict]:
+    clauses = ["tenant_id = %s"]
+    params: list[Any] = [tenant_id]
+    if entity_type is not None:
+        clauses.append("entity_type = %s")
+        params.append(entity_type)
+    params.extend([limit, offset])
+    rows = fetch_all(
+        conn,
+        f"""
+        SELECT id, tenant_id, actor_user_id, action, entity_type, entity_id,
+               old_values, new_values, ip_address::text AS ip_address, occurred_at
+        FROM audit_logs
+        WHERE {" AND ".join(clauses)}
+        ORDER BY occurred_at DESC
+        LIMIT %s OFFSET %s
+        """,
+        tuple(params),
+    )
+    return [normalize_json(normalize_json(row, "old_values"), "new_values") for row in rows]
+
+
+@app.post("/reads", response_model=ReadIngestResult, status_code=201)
+def ingest_read(body: ReadIn, conn: Conn, tenant_id: TenantId) -> ReadIngestResult:
+    observed_at = body.observed_at or datetime.now(timezone.utc)
+    reader = fetch_one(
+        conn,
+        """
+        SELECT id, warehouse_id
+        FROM readers
+        WHERE id = %s AND tenant_id = %s
+        """,
+        (body.reader_id, tenant_id),
+    )
+    if reader is None:
+        raise HTTPException(status_code=404, detail="Reader not found")
+    if body.session_id is not None:
+        session = fetch_one(
+            conn,
+            "SELECT id FROM inventory_sessions WHERE id = %s AND tenant_id = %s",
+            (body.session_id, tenant_id),
+        )
+        if session is None:
+            raise HTTPException(status_code=404, detail="Inventory session not found")
+
+    antenna = fetch_one(
+        conn,
+        """
+        SELECT a.zone_id, a.direction_role, z.warehouse_id, z.zone_type, z.name AS zone_name
+        FROM antennas AS a
+        JOIN zones AS z
+          ON z.id = a.zone_id
+         AND z.tenant_id = a.tenant_id
+        WHERE a.tenant_id = %s
+          AND a.reader_id = %s
+          AND a.port_number = %s
+        """,
+        (tenant_id, body.reader_id, body.antenna_port),
+    )
+    tag = fetch_one(
+        conn,
+        """
+        SELECT id, item_id
+        FROM rfid_tags
+        WHERE tenant_id = %s AND epc = %s
+        """,
+        (tenant_id, body.epc),
+    )
+    raw = execute_returning(
+        conn,
+        """
+        INSERT INTO raw_reads (
+            tenant_id, epc, reader_id, antenna_port, rssi, observed_at, session_id
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        RETURNING id
+        """,
+        (
+            tenant_id,
+            body.epc,
+            body.reader_id,
+            body.antenna_port,
+            body.rssi,
+            observed_at,
+            body.session_id,
+        ),
+    )
+
+    item = None
+    if tag is not None and tag["item_id"] is not None:
+        item = fetch_one(
+            conn,
+            """
+            SELECT id, warehouse_id, current_zone_id, status, last_seen_at
+            FROM items
+            WHERE id = %s AND tenant_id = %s
+            FOR UPDATE
+            """,
+            (tag["item_id"], tenant_id),
+        )
+
+    event_id: UUID | None = None
+    alert_id: UUID | None = None
+    if item is None:
+        outcome = "unknown_epc"
+        alert_id = ensure_alert(
+            conn,
+            tenant_id=tenant_id,
+            alert_type="unknown_epc",
+            severity="medium",
+            warehouse_id=reader["warehouse_id"],
+            zone_id=antenna["zone_id"] if antenna else None,
+            item_id=None,
+            epc=body.epc,
+            reader_id=body.reader_id,
+            business_event_id=None,
+            title="Unknown EPC",
+            description=f"EPC {body.epc} is not assigned to an item in this tenant.",
+            evidence=evidence_for(body, observed_at, raw["id"], antenna, None),
+        )
+    else:
+        late = item["last_seen_at"] is not None and observed_at < item["last_seen_at"]
+        if late:
+            outcome = "late_read"
+            event_id = write_event(
+                conn,
+                tenant_id=tenant_id,
+                event_type="movement",
+                item=item,
+                body=body,
+                reader=reader,
+                antenna=antenna,
+                raw_read_id=raw["id"],
+                observed_at=observed_at,
+                outcome=outcome,
+                to_zone_id=item["current_zone_id"],
+                exit_order_id=None,
+            )
+        else:
+            outcome, event_id, alert_id = apply_current_sighting(
+                conn,
+                tenant_id=tenant_id,
+                item=item,
+                body=body,
+                reader=reader,
+                antenna=antenna,
+                raw_read_id=raw["id"],
+                observed_at=observed_at,
+            )
+
+    write_audit(
+        conn,
+        tenant_id=tenant_id,
+        actor_user_id=None,
+        action="ingest_read",
+        entity_type="raw_read",
+        entity_id=raw["id"],
+        new_values={
+            "epc": body.epc,
+            "reader_id": body.reader_id,
+            "antenna_port": body.antenna_port,
+            "rssi": body.rssi,
+            "outcome": outcome,
+            "item_id": item["id"] if item else None,
+            "event_id": event_id,
+            "alert_id": alert_id,
+        },
+    )
+    if body.session_id is not None:
+        matched_item_id = str(item["id"]) if item is not None else None
+        result_status = "matched" if matched_item_id is not None else "unexpected"
+        fetch_one(
+            conn,
+            """
+            INSERT INTO inventory_session_items (
+                tenant_id, session_id, item_id, epc, result_status
+            )
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (tenant_id, session_id, epc) DO NOTHING
+            RETURNING id
+            """,
+            (tenant_id, str(body.session_id), matched_item_id, body.epc, result_status),
+        )
+        conn.cursor().execute(
+            """
+            UPDATE inventory_sessions
+            SET matched_count = (
+                SELECT COUNT(*)
+                FROM inventory_session_items
+                WHERE tenant_id = %s
+                  AND session_id = %s
+                  AND result_status = 'matched'
+            )
+            WHERE tenant_id = %s AND id = %s
+            """,
+            (tenant_id, str(body.session_id), tenant_id, str(body.session_id)),
+        )
+    return ReadIngestResult(
+        raw_read_id=raw["id"],
+        item_id=item["id"] if item else None,
+        event_id=event_id,
+        alert_id=alert_id,
+        outcome=outcome,
+    )
+
+
+def apply_current_sighting(
+    conn: PgConnection,
+    *,
+    tenant_id: UUID,
+    item: dict[str, Any],
+    body: ReadIn,
+    reader: dict[str, Any],
+    antenna: dict[str, Any] | None,
+    raw_read_id: UUID,
+    observed_at: datetime,
+) -> tuple[str, UUID, UUID | None]:
+    same_warehouse = antenna is not None and antenna["warehouse_id"] == item["warehouse_id"]
+    observed_zone_id = antenna["zone_id"] if same_warehouse else item["current_zone_id"]
+    direction = antenna["direction_role"] if antenna else None
+    zone_type = antenna["zone_type"] if antenna else None
+    leaving = same_warehouse and (
+        direction == "exit" or (zone_type == "exit" and direction == "bidirectional")
+    )
+
+    if antenna is not None and not same_warehouse:
+        update_item(conn, tenant_id, item["id"], observed_at, item["current_zone_id"], item["status"])
+        event_id = write_event(
+            conn,
+            tenant_id=tenant_id,
+            event_type="movement",
+            item=item,
+            body=body,
+            reader=reader,
+            antenna=antenna,
+            raw_read_id=raw_read_id,
+            observed_at=observed_at,
+            outcome="zone_mismatch",
+            to_zone_id=antenna["zone_id"],
+            exit_order_id=None,
+        )
+        alert_id = ensure_alert(
+            conn,
+            tenant_id=tenant_id,
+            alert_type="zone_mismatch",
+            severity="high",
+            warehouse_id=reader["warehouse_id"],
+            zone_id=antenna["zone_id"],
+            item_id=item["id"],
+            epc=body.epc,
+            reader_id=body.reader_id,
+            business_event_id=event_id,
+            title="Item seen outside its warehouse",
+            description=f"EPC {body.epc} was read in a warehouse that does not hold the item.",
+            evidence=evidence_for(body, observed_at, raw_read_id, antenna, None),
+        )
+        return "zone_mismatch", event_id, alert_id
+
+    if leaving and item["status"] != "exited":
+        order_line = fetch_one(
+            conn,
+            """
+            SELECT eoi.id, eoi.exit_order_id
+            FROM exit_order_items AS eoi
+            JOIN exit_orders AS eo
+              ON eo.id = eoi.exit_order_id
+             AND eo.tenant_id = eoi.tenant_id
+            WHERE eoi.tenant_id = %s
+              AND eoi.item_id = %s
+              AND eoi.crossed_at IS NULL
+              AND eo.warehouse_id = %s
+              AND eo.status IN ('approved', 'in_progress')
+              AND eo.valid_from <= %s
+              AND eo.valid_until >= %s
+            ORDER BY eo.valid_until
+            LIMIT 1
+            FOR UPDATE OF eoi, eo
+            """,
+            (tenant_id, item["id"], reader["warehouse_id"], observed_at, observed_at),
+        )
+        if order_line is not None:
+            execute(
+                conn,
+                """
+                UPDATE exit_order_items
+                SET crossed_at = %s
+                WHERE id = %s AND tenant_id = %s
+                """,
+                (observed_at, order_line["id"], tenant_id),
+            )
+            execute(
+                conn,
+                """
+                UPDATE exit_orders
+                SET status = CASE
+                    WHEN NOT EXISTS (
+                        SELECT 1
+                        FROM exit_order_items
+                        WHERE tenant_id = %s
+                          AND exit_order_id = %s
+                          AND crossed_at IS NULL
+                    ) THEN 'completed'
+                    ELSE 'in_progress'
+                END
+                WHERE id = %s
+                  AND tenant_id = %s
+                  AND status IN ('approved', 'in_progress')
+                """,
+                (tenant_id, order_line["exit_order_id"], order_line["exit_order_id"], tenant_id),
+            )
+            update_item(conn, tenant_id, item["id"], observed_at, observed_zone_id, "exited")
+            event_id = write_event(
+                conn,
+                tenant_id=tenant_id,
+                event_type="authorized_exit",
+                item=item,
+                body=body,
+                reader=reader,
+                antenna=antenna,
+                raw_read_id=raw_read_id,
+                observed_at=observed_at,
+                outcome="authorized_exit",
+                to_zone_id=observed_zone_id,
+                exit_order_id=order_line["exit_order_id"],
+            )
+            return "authorized_exit", event_id, None
+
+        next_status = "in_transit" if item["status"] in MOVABLE_STATUSES else item["status"]
+        update_item(conn, tenant_id, item["id"], observed_at, observed_zone_id, next_status)
+        event_id = write_event(
+            conn,
+            tenant_id=tenant_id,
+            event_type="unauthorized_exit",
+            item=item,
+            body=body,
+            reader=reader,
+            antenna=antenna,
+            raw_read_id=raw_read_id,
+            observed_at=observed_at,
+            outcome="unauthorized_exit",
+            to_zone_id=observed_zone_id,
+            exit_order_id=None,
+        )
+        alert_id = ensure_alert(
+            conn,
+            tenant_id=tenant_id,
+            alert_type="unauthorized_exit",
+            severity="critical",
+            warehouse_id=reader["warehouse_id"],
+            zone_id=observed_zone_id,
+            item_id=item["id"],
+            epc=body.epc,
+            reader_id=body.reader_id,
+            business_event_id=event_id,
+            title="Unauthorized exit",
+            description=f"EPC {body.epc} was read at the exit without an approved exit order.",
+            evidence=evidence_for(body, observed_at, raw_read_id, antenna, None),
+        )
+        return "unauthorized_exit", event_id, alert_id
+
+    zone_changed = (
+        same_warehouse
+        and antenna is not None
+        and observed_zone_id != item["current_zone_id"]
+    )
+    if zone_changed:
+        update_item(conn, tenant_id, item["id"], observed_at, observed_zone_id, item["status"])
+        event_id = write_event(
+            conn,
+            tenant_id=tenant_id,
+            event_type="zone_entry",
+            item=item,
+            body=body,
+            reader=reader,
+            antenna=antenna,
+            raw_read_id=raw_read_id,
+            observed_at=observed_at,
+            outcome="zone_entry",
+            to_zone_id=observed_zone_id,
+            exit_order_id=None,
+        )
+        alert_id = None
+        if item["status"] == "exited":
+            alert_id = ensure_alert(
+                conn,
+                tenant_id=tenant_id,
+                alert_type="zone_mismatch",
+                severity="high",
+                warehouse_id=reader["warehouse_id"],
+                zone_id=observed_zone_id,
+                item_id=item["id"],
+                epc=body.epc,
+                reader_id=body.reader_id,
+                business_event_id=event_id,
+                title="Exited item seen inside the warehouse",
+                description=f"EPC {body.epc} was marked exited and then read in {antenna['zone_name']}.",
+                evidence=evidence_for(body, observed_at, raw_read_id, antenna, None),
+            )
+        return "zone_entry", event_id, alert_id
+
+    update_item(conn, tenant_id, item["id"], observed_at, item["current_zone_id"], item["status"])
+    event_id = write_event(
+        conn,
+        tenant_id=tenant_id,
+        event_type="movement",
+        item=item,
+        body=body,
+        reader=reader,
+        antenna=antenna,
+        raw_read_id=raw_read_id,
+        observed_at=observed_at,
+        outcome="movement",
+        to_zone_id=item["current_zone_id"],
+        exit_order_id=None,
+    )
+    return "movement", event_id, None
+
+
+def update_item(
+    conn: PgConnection,
+    tenant_id: UUID,
+    item_id: UUID,
+    last_seen_at: datetime,
+    zone_id: UUID | None,
+    status: str,
+) -> None:
+    if status not in ITEM_STATUSES:
+        raise HTTPException(status_code=400, detail="Unsupported item status")
+    execute(
+        conn,
+        """
+        UPDATE items
+        SET last_seen_at = %s,
+            current_zone_id = %s,
+            status = %s
+        WHERE id = %s AND tenant_id = %s
+        """,
+        (last_seen_at, zone_id, status, item_id, tenant_id),
+    )
+
+
+def write_event(
+    conn: PgConnection,
+    *,
+    tenant_id: UUID,
+    event_type: str,
+    item: dict[str, Any],
+    body: ReadIn,
+    reader: dict[str, Any],
+    antenna: dict[str, Any] | None,
+    raw_read_id: UUID,
+    observed_at: datetime,
+    outcome: str,
+    to_zone_id: UUID | None,
+    exit_order_id: UUID | None,
+) -> UUID:
+    row = execute_returning(
+        conn,
+        """
+        INSERT INTO business_events (
+            tenant_id, event_type, item_id, epc, warehouse_id, from_zone_id, to_zone_id,
+            reader_id, exit_order_id, inventory_session_id, raw_read_id, details, occurred_at
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        RETURNING id
+        """,
+        (
+            tenant_id,
+            event_type,
+            item["id"],
+            body.epc,
+            reader["warehouse_id"],
+            item["current_zone_id"],
+            to_zone_id,
+            body.reader_id,
+            exit_order_id,
+            body.session_id,
+            raw_read_id,
+            Json(
+                {
+                    "rssi": body.rssi,
+                    "antenna_port": body.antenna_port,
+                    "outcome": outcome,
+                    "zone_type": antenna["zone_type"] if antenna else None,
+                    "direction_role": antenna["direction_role"] if antenna else None,
+                }
+            ),
+            observed_at,
+        ),
+    )
+    return row["id"]
+
+
+def ensure_alert(conn: PgConnection, **kwargs: Any) -> UUID:
+    existing = fetch_one(
+        conn,
+        """
+        SELECT id
+        FROM alerts
+        WHERE tenant_id = %s
+          AND alert_type = %s
+          AND epc = %s
+          AND status = 'open'
+        ORDER BY raised_at DESC
+        LIMIT 1
+        """,
+        (kwargs["tenant_id"], kwargs["alert_type"], kwargs["epc"]),
+    )
+    if existing is not None:
+        return existing["id"]
+    row = execute_returning(
+        conn,
+        """
+        INSERT INTO alerts (
+            tenant_id, alert_type, severity, status, warehouse_id, zone_id, item_id,
+            epc, reader_id, business_event_id, title, description, evidence
+        )
+        VALUES (%s, %s, %s, 'open', %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        RETURNING id
+        """,
+        (
+            kwargs["tenant_id"],
+            kwargs["alert_type"],
+            kwargs["severity"],
+            kwargs["warehouse_id"],
+            kwargs["zone_id"],
+            kwargs["item_id"],
+            kwargs["epc"],
+            kwargs["reader_id"],
+            kwargs["business_event_id"],
+            kwargs["title"],
+            kwargs["description"],
+            Json(jsonable(kwargs["evidence"])),
+        ),
+    )
+    return row["id"]
+
+
+def evidence_for(
+    body: ReadIn,
+    observed_at: datetime,
+    raw_read_id: UUID,
+    antenna: dict[str, Any] | None,
+    exit_order_id: UUID | None,
+) -> dict[str, Any]:
+    return {
+        "reader_id": str(body.reader_id),
+        "antenna_port": body.antenna_port,
+        "rssi": body.rssi,
+        "epc": body.epc,
+        "observed_at": observed_at.isoformat(),
+        "zone_id": str(antenna["zone_id"]) if antenna else None,
+        "exit_order_id": str(exit_order_id) if exit_order_id else None,
+        "raw_read_ids": [str(raw_read_id)],
+    }
+
+
+def write_audit(
+    conn: PgConnection,
+    *,
+    tenant_id: UUID,
+    actor_user_id: UUID | None,
+    action: str,
+    entity_type: str,
+    entity_id: UUID,
+    new_values: dict[str, Any],
+) -> None:
+    execute(
+        conn,
+        """
+        INSERT INTO audit_logs (
+            tenant_id, actor_user_id, action, entity_type, entity_id, new_values
+        )
+        VALUES (%s, %s, %s, %s, %s, %s)
+        """,
+        (tenant_id, actor_user_id, action, entity_type, entity_id, Json(jsonable(new_values))),
+    )
+
+
+def normalize_json(row: dict[str, Any], key: str) -> dict[str, Any]:
+    value = row.get(key)
+    if isinstance(value, str):
+        row[key] = json.loads(value)
+    return row

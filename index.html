@@ -1,0 +1,107 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS RFID INTELLIGENCE</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
+    h1 { margin: 0 0 8px; color: #38bdf8; }
+    .sub { color: #94a3b8; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; }
+    button { background: #0284c7; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    button:hover { background: #0369a1; }
+    input { width: 100%; padding: 8px; margin: 6px 0 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; box-sizing: border-box; }
+    pre { background: #090d16; padding: 12px; border-radius: 8px; overflow: auto; max-height: 260px; font-size: 12px; direction: ltr; text-align: left; }
+    .ok { color: #4ade80; }
+  </style>
+</head>
+<body>
+  <h1>NEXUS RFID INTELLIGENCE</h1>
+  <div class="sub">لوحة متابعة المستودع والقراءات والتنبيهات — <span id="status" class="ok">جاري الفحص...</span></div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>محاكاة قراءة RFID جديدة (POST /reads)</h3>
+      <label>رقم EPC</label>
+      <input id="epc" value="3014A1B2C3D4E5F600000001" />
+      <label>قوة الإشارة (RSSI)</label>
+      <input id="rssi" type="number" value="-48" />
+      <button onclick="sendRead()">إرسال قراءة RFID</button>
+      <pre id="sendResult">بانتظار الإرسال...</pre>
+    </div>
+
+    <div class="card">
+      <h3>البيانات المباشرة من الخادم</h3>
+      <button onclick="loadAll()">تحديث البيانات</button>
+      <pre id="dataView">جاري التحميل...</pre>
+    </div>
+  </div>
+
+  <script>
+    const API = "http://127.0.0.1:8000";
+const DEFAULT_READER_ID = "55555555-5555-4555-8555-555555555501";
+const DEFAULT_TENANT_ID = "11111111-1111-4111-8111-111111111111";
+function getTenantId() {
+  const el = document.getElementById("tenantIdInput");
+  const val = (el && el.value ? el.value : localStorage.getItem("nexus_tenant_id") || DEFAULT_TENANT_ID).trim();
+  localStorage.setItem("nexus_tenant_id", val || DEFAULT_TENANT_ID);
+  return val || DEFAULT_TENANT_ID;
+}
+function apiHeaders(extra = {}) {
+  return Object.assign({ "X-Tenant-Id": getTenantId() }, extra);
+}
+
+
+    async function checkHealth() {
+      try {
+        const r = await fetch(`${API}/health`);
+        const d = await r.json();
+        document.getElementById("status").textContent = `متصل (${d.status || "OK"})`;
+      } catch {
+        document.getElementById("status").textContent = "غير متصل — تأكد من تشغيل الخادم على 8000";
+      }
+    }
+
+    async function loadAll() {
+      checkHealth();
+      try {
+        const [itemsRes, alertsRes] = await Promise.all([
+          fetch(`${API}/items`, { headers: apiHeaders() }),
+          fetch(`${API}/alerts`, { headers: apiHeaders() })
+        ]);
+        const items = itemsRes.ok ? await itemsRes.json() : `Status ${itemsRes.status}`;
+        const alerts = alertsRes.ok ? await alertsRes.json() : `Status ${alertsRes.status}`;
+        document.getElementById("dataView").textContent = JSON.stringify({ items, alerts }, null, 2);
+      } catch (err) {
+        document.getElementById("dataView").textContent = String(err);
+      }
+    }
+
+    async function sendRead() {
+      const payload = {
+        antenna_port: 1,
+        reader_id: DEFAULT_READER_ID,
+        epc: document.getElementById("epc").value.trim(),
+        rssi: Number(document.getElementById("rssi").value)
+      };
+      try {
+        const res = await fetch(`${API}/reads`, {
+          method: "POST",
+          headers: { "X-Tenant-Id": getTenantId(), "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const txt = await res.text();
+        document.getElementById("sendResult").textContent = `HTTP ${res.status}:\n${txt}`;
+        loadAll();
+      } catch (err) {
+        document.getElementById("sendResult").textContent = String(err);
+      }
+    }
+
+    loadAll();
+  </script>
+<div style="margin:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><label for="tenantIdInput">X-Tenant-Id:</label><input id="tenantIdInput" type="text" value="11111111-1111-4111-8111-111111111111" style="min-width:300px;padding:6px 10px;border-radius:6px;border:1px solid #444;background:#111;color:#fff;" onchange="localStorage.setItem('nexus_tenant_id', this.value.trim())" /></div>
+</body>
+</html>
