@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -48,6 +48,7 @@
       <label>قوة الإشارة (RSSI)</label>
       <input id="rssi" type="number" dir="ltr" value="-48" />
       <button onclick="sendRead()">إرسال قراءة RFID</button>
+<button id="quickReadUnknownEpc" type="button" onclick="sendQuickUnknownRead()" style="padding:6px 10px;font-size:12px;background:#334155;color:#f8fafc;border:1px solid #475569;border-radius:6px;cursor:pointer;margin-inline-start:6px;">ق ر ا ء ة  EPC م ج ه و ل</button>
       <pre id="sendResult">بانتظار الإرسال...</pre>
     </div>
 
@@ -64,6 +65,7 @@
         <button id="filterOpen" onclick="setAlertFilter('open')">مفتوحة</button>
         <button id="filterAcknowledged" onclick="setAlertFilter('acknowledged')">مؤكدة</button>
         <button id="filterResolved" onclick="setAlertFilter('resolved')">محلولة</button>
+        <select id="alertTypeFilter" aria-label="نوع التنبيه" onchange="setAlertTypeFilter(this.value)" style="padding:5px 8px;font-size:12px;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;"><option value="all">كل الأنواع</option><option value="unknown_epc">unknown_epc</option><option value="late_read">late_read</option><option value="unauthorized_exit">unauthorized_exit</option></select>
       </div>
       <div id="alertList" class="alert-list"></div>
       <pre id="dataView">جاري التحميل...</pre>
@@ -75,6 +77,7 @@
     const DEFAULT_READER_ID = "55555555-5555-4555-8555-555555555501";
     const DEFAULT_TENANT_ID = "11111111-1111-4111-8111-111111111111";
     let currentAlertFilter = "all";
+    let currentAlertTypeFilter = "all";
     let cachedItems = null;
     let cachedAlerts = null;
 
@@ -116,10 +119,20 @@
       renderDataView();
     }
 
+    function setAlertTypeFilter(typeVal) {
+      currentAlertTypeFilter = typeVal || "all";
+      if (Array.isArray(cachedAlerts)) {
+        renderAlertList(getFilteredAlerts());
+      }
+    }
     function getFilteredAlerts() {
       if (!Array.isArray(cachedAlerts)) return cachedAlerts;
-      if (currentAlertFilter === "all") return cachedAlerts;
-      return cachedAlerts.filter(a => a && a.status === currentAlertFilter);
+      return cachedAlerts.filter(a => {
+        if (!a) return false;
+        const statusOk = currentAlertFilter === "all" || a.status === currentAlertFilter;
+        const typeOk = currentAlertTypeFilter === "all" || (a.alert_type || "") === currentAlertTypeFilter;
+        return statusOk && typeOk;
+      });
     }
 
     function renderAlertList(filteredAlerts) {
@@ -153,6 +166,32 @@
           </div>
         `;
       }).join("");
+    }
+
+        async function sendQuickUnknownRead() {
+      const unknownEpc = "E28011606000020" + Math.floor(100 + Math.random() * 900);
+      try {
+        const res = await fetch(${API}/reads, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Tenant-Id": TENANT_ID
+          },
+          body: JSON.stringify({
+            epc: unknownEpc,
+            reader_id: "11111111-1111-4111-8111-111111111101",
+            antenna_port: 1,
+            rssi: -52
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        document.getElementById("sendResult").textContent = POST /reads () -> HTTP \n + JSON.stringify(data, null, 2);
+        if (typeof refreshAll === "function") {
+          await refreshAll();
+        }
+      } catch (err) {
+        document.getElementById("sendResult").textContent = String(err);
+      }
     }
 
     async function updateAlertStatus(alertId, nextStatus) {
