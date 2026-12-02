@@ -1,805 +1,1018 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEXUS RFID INTELLIGENCE</title>
+  <title>NEXUS RFID INTELLIGENCE ? Enterprise Operations</title>
   <style>
-    body { font-family: Arial, Helvetica, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
-    h1 { margin: 0 0 6px; color: #38bdf8; }
-    .sub { color: #94a3b8; margin-bottom: 16px; }
-    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
-    .toolbar label { font-size: 12px; color: #cbd5e1; display: flex; flex-direction: column; gap: 4px; }
-    .banner { background: #1e293b; border: 1px solid #d97706; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
-    .banner.clean { border-color: #334155; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; }
-    button { background: #0284c7; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    button:hover { background: #0369a1; }
-    button.active { background: #0ea5e9; outline: 2px solid #7dd3fc; }
-    button.secondary { background: #334155; border: 1px solid #475569; }
-    button.secondary:hover { background: #475569; }
-    button.mini { padding: 3px 8px; font-size: 11px; }
-    button.warn { background: #b45309; padding: 4px 10px; font-size: 11px; }
-    button.warn:hover { background: #92400e; }
-    input, select { padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; box-sizing: border-box; font-size: 12px; }
-    input.field { width: 100%; margin: 6px 0 12px; }
-    pre { background: #090d16; padding: 12px; border-radius: 8px; overflow: auto; max-height: 240px; font-size: 12px; direction: ltr; text-align: left; }
-    .ok { color: #4ade80; }
-    .err { color: #f87171; }
-    .kpis { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
-    .kpi { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; font-size: 12px; color: #cbd5e1; }
-    .kpi strong { color: #38bdf8; }
-    .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; align-items: center; }
-    .filters button { padding: 5px 10px; font-size: 12px; background: #0f172a; border: 1px solid #475569; }
-    .filters button.active { background: #0284c7; border-color: #38bdf8; }
-    .alert-list, .items-list, .sessions-list, .audit-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 220px; overflow: auto; }
-    .alert-item, .item-row, .session-row, .audit-row { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
-    .item-row { cursor: pointer; }
-    .item-row:hover { border-color: #38bdf8; }
-    .item-detail-box { background: #090d16; border: 1px solid #334155; border-radius: 8px; padding: 10px; margin-bottom: 10px; font-size: 12px; display: none; }
-    .alert-meta { display: flex; flex-direction: column; gap: 3px; }
-    .alert-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .muted { color: #94a3b8; font-size: 11px; }
-    .badge { padding: 2px 7px; border-radius: 999px; font-size: 11px; background: #1e293b; border: 1px solid #475569; }
-    .badge.open { color: #fbbf24; border-color: #d97706; }
-    .badge.acknowledged { color: #38bdf8; border-color: #0284c7; }
-    .badge.resolved, .badge.closed, .badge.completed { color: #4ade80; border-color: #16a34a; }
-    .alert-actions { display: flex; gap: 6px; align-items: center; }
-    .alert-actions button { padding: 4px 9px; font-size: 11px; }
-    .btn-ack { background: #0369a1; }
-    .btn-res { background: #15803d; }
-    .btn-res:hover { background: #166534; }
-    details { margin-top: 10px; }
-    summary { cursor: pointer; font-size: 12px; color: #94a3b8; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 8px 0 10px; }
-    .form-grid label { font-size: 11px; color: #cbd5e1; display: flex; flex-direction: column; gap: 3px; }
+    :root {
+      --bg: #0b101b;
+      --panel: #111827;
+      --panel-2: #172033;
+      --border: #243049;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 16, 27, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #061220;
+      font-size: 14px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0.4px;
+    }
+    .brand small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.bad { background: var(--bad); }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    select, input, button {
+      font-family: inherit;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 7px 11px;
+    }
+    input::placeholder { color: #64748b; }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary {
+      background: var(--accent);
+      color: #051320;
+      border-color: var(--accent);
+    }
+    button.primary:hover { background: #7dd3fc; }
+    button.ok {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    button.warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 18px 20px 36px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .tab-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 9px;
+    }
+    .tab-btn.active {
+      background: var(--panel-2);
+      color: var(--text);
+      border-color: var(--accent);
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .card h2, .card h3 {
+      margin: 0 0 12px;
+      font-size: 15px;
+    }
+    .kpi-label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    .kpi-sub {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: start;
+      white-space: nowrap;
+    }
+    th {
+      background: var(--panel-2);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    .badge.open, .badge.missing, .badge.quarantined {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.14);
+    }
+    .badge.acknowledged, .badge.in_transit, .badge.staged, .badge.reserved {
+      color: #fde68a;
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.14);
+    }
+    .badge.resolved, .badge.in_stock, .badge.closed, .badge.ready {
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.14);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input, .field select {
+      width: 100%;
+    }
+    .mono {
+      font-family: Consolas, Monaco, monospace;
+      font-size: 12px;
+      direction: ltr;
+      unicode-bidi: embed;
+    }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      inset-inline-end: 18px;
+      background: var(--panel-2);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: 0.2s ease;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .hidden { display: none !important; }
+    .row-actions { display: flex; gap: 6px; }
+    .muted { color: var(--muted); font-size: 12px; }
   </style>
 </head>
 <body>
-  <h1>NEXUS RFID INTELLIGENCE</h1>
-  <div class="sub">
-    Warehouse Reads, Inventory &amp; Alerts Dashboard — <span id="status" class="ok">Checking...</span>
-    <span class="muted" style="margin-inline-start:10px;">Last Synced: <strong id="lastSynced">-</strong></span>
-    <span class="muted" style="margin-inline-start:10px;">Latency: <strong id="apiLatency">-</strong></span>
-  </div>
-
-  <div class="toolbar">
-    <label>
-      Tenant ID
-      <input id="tenantIdInput" style="width:265px;" value="11111111-1111-4111-8111-111111111111" onchange="saveContextAndReload()" />
-    </label>
-    <label>
-      Reader ID
-      <input id="readerIdInput" style="width:265px;" value="55555555-5555-4555-8555-555555555501" onchange="saveContext()" />
-    </label>
-    <div style="display:flex;gap:8px;align-items:flex-end;margin-top:14px;">
-      <button type="button" onclick="loadAll()">Refresh Data</button>
-      <button id="autoRefreshBtn" type="button" class="secondary" onclick="toggleAutoRefresh()">Auto-Refresh: OFF</button>
-      <button type="button" class="secondary" onclick="resetFilters()">Reset Filters</button>
-      <button type="button" class="secondary" onclick="exportSnapshotJson()">Export JSON</button>
-    </div>
-  </div>
-
-  <div id="openAlertBanner" class="banner clean">
-    <div id="openAlertBannerText">Checking open alerts...</div>
-    <button type="button" class="mini" onclick="setAlertFilter('open')">View Open</button>
-  </div>
-
-  <div class="grid">
-    <div class="card">
-      <h3>Simulate New RFID Read (POST /reads)</h3>
-      <label>EPC Tag</label>
-      <input id="epc" class="field" dir="ltr" value="3014A1B2C3D4E5F600000001" />
-      <label>Signal Strength (RSSI)</label>
-      <input id="rssi" class="field" type="number" dir="ltr" value="-48" />
-      <button type="button" onclick="sendRead()">Send RFID Read</button>
-      <button id="quickReadUnknownEpc" type="button" class="secondary" onclick="sendQuickUnknownRead()" style="margin-inline-start:6px;">Unknown EPC Read</button>
-      <pre id="sendResult">Waiting to send...</pre>
-
-      <h3 style="margin-top:16px;">Inventory Items</h3>
-      <input id="itemSearch" class="field" placeholder="Search items by EPC, SKU, or status..." oninput="renderItemsList()" style="margin-bottom:8px;" />
-      <div id="itemDetailBox" class="item-detail-box"></div>
-      <div id="itemsList" class="items-list"></div>
-
-      <h3 style="margin-top:16px;">Audit Logs (/audit-logs)</h3>
-      <input id="auditSearch" class="field" placeholder="Filter logs by action or entity ID..." oninput="renderAuditLogsList()" style="margin-bottom:8px;" />
-      <div id="auditLogsList" class="audit-list"></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">NX</div>
+      <div>
+        <h1 data-i18n="title">NEXUS RFID INTELLIGENCE</h1>
+        <small data-i18n="subtitle">???? ????? ?????????? ???????? ?????????? ??? RFID</small>
+      </div>
+      <span class="status-pill" id="healthPill">
+        <span class="dot" id="healthDot"></span>
+        <span id="healthText">Checking...</span>
+      </span>
     </div>
 
-    <div class="card">
-      <h3>Live Alerts &amp; Server Data</h3>
-      <div class="kpis">
-        <div class="kpi">Items: <strong id="kpiItems">-</strong></div>
-        <div class="kpi">Alerts: <strong id="kpiAlerts">-</strong></div>
-        <div class="kpi">Open: <strong id="kpiOpenAlerts">-</strong></div>
-        <div class="kpi">Sessions: <strong id="kpiSessions">-</strong></div>
-        <div class="kpi">Active Sess.: <strong id="kpiActiveSessions">-</strong></div>
-        <div class="kpi">Logs: <strong id="kpiLogs">-</strong></div>
-      </div>
-      <div class="filters" aria-label="Filter alerts">
-        <button id="filterAll" type="button" class="active" onclick="setAlertFilter('all')">All</button>
-        <button id="filterOpen" type="button" onclick="setAlertFilter('open')">Open</button>
-        <button id="filterAcknowledged" type="button" onclick="setAlertFilter('acknowledged')">Acknowledged</button>
-        <button id="filterResolved" type="button" onclick="setAlertFilter('resolved')">Resolved</button>
-        <select id="alertTypeFilter" aria-label="Alert type" onchange="setAlertTypeFilter(this.value)">
-          <option value="all">All Types</option>
-          <option value="unknown_epc">unknown_epc</option>
-          <option value="late_read">late_read</option>
-          <option value="unauthorized_exit">unauthorized_exit</option>
-          <option value="zone_mismatch">zone_mismatch</option>
-        </select>
-        <input id="epcFilter" placeholder="Filter by EPC..." oninput="setEpcFilter(this.value)" style="width:150px;" />
-      </div>
-      <div id="alertBreakdown" class="muted" style="font-size:12px;margin:4px 0 6px;"></div>
-      <div id="alertList" class="alert-list"></div>
-
-      <h3 style="margin-top:16px;">Inventory Sessions (/inventory/sessions)</h3>
-      <div class="form-grid">
-        <label>
-          Warehouse ID (UUID)
-          <input id="sessionWarehouseId" placeholder="22222222-2222-4222-8222-222222222201" />
-        </label>
-        <label>
-          Zone ID (UUID)
-          <input id="sessionZoneId" placeholder="33333333-3333-4333-8333-333333333301" />
-        </label>
-        <label>
-          Started By (UUID)
-          <input id="sessionStartedBy" placeholder="44444444-4444-4444-8444-444444444401" />
-        </label>
-        <label>
-          Expected Count (Optional)
-          <input id="sessionExpectedCount" type="number" min="0" placeholder="10" />
-        </label>
-      </div>
-      <button type="button" onclick="createInventorySession()">Start Session</button>
-      <div class="filters" aria-label="Filter sessions" style="margin-top:10px;margin-bottom:4px;">
-        <button id="sessFilterAll" type="button" class="active" onclick="setSessionFilter('all')">All Sessions</button>
-        <button id="sessFilterActive" type="button" onclick="setSessionFilter('active')">Active</button>
-        <button id="sessFilterClosed" type="button" onclick="setSessionFilter('closed')">Closed</button>
-      </div>
-      <div id="sessionsList" class="sessions-list"></div>
-
-      <details>
-        <summary>Raw JSON Payload</summary>
-        <pre id="dataView">Loading...</pre>
-      </details>
+    <div class="controls">
+      <select id="tenantSelect" title="Tenant"></select>
+      <input id="tenantInput" class="mono" style="width:240px" placeholder="X-Tenant-Id UUID" />
+      <input id="apiBaseInput" class="mono" style="width:175px" placeholder="http://127.0.0.1:8000" />
+      <input id="apiKeyInput" class="mono" type="password" style="width:140px" placeholder="X-API-Key (optional)" />
+      <button class="primary" id="refreshBtn" data-i18n="refresh">?????</button>
+      <button id="langBtn">EN</button>
     </div>
-  </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs" id="tabsBar">
+      <button class="tab-btn active" data-tab="overview" data-i18n="tab_overview">???? ????</button>
+      <button class="tab-btn" data-tab="inventory" data-i18n="tab_inventory">??????? ???????</button>
+      <button class="tab-btn" data-tab="reads" data-i18n="tab_reads">?????? RFID ????????</button>
+      <button class="tab-btn" data-tab="alerts" data-i18n="tab_alerts">?????????</button>
+      <button class="tab-btn" data-tab="sessions" data-i18n="tab_sessions">????? ?????</button>
+      <button class="tab-btn" data-tab="system" data-i18n="tab_system">??????? ?????????</button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-panel">
+      <div class="grid-4">
+        <div class="card">
+          <div class="kpi-label" data-i18n="kpi_items">?????? ???????</div>
+          <div class="kpi-val" id="kpiItems">-</div>
+          <div class="kpi-sub" id="kpiProducts">-</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label" data-i18n="kpi_open_alerts">??????? ??????</div>
+          <div class="kpi-val" id="kpiOpenAlerts">-</div>
+          <div class="kpi-sub" id="kpiTotalAlerts">-</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label" data-i18n="kpi_sessions">????? ?????</div>
+          <div class="kpi-val" id="kpiSessions">-</div>
+          <div class="kpi-sub" id="kpiActiveSessions">-</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label" data-i18n="kpi_audit">????? ???????</div>
+          <div class="kpi-val" id="kpiAudit">-</div>
+          <div class="kpi-sub" id="kpiReadiness">-</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 data-i18n="recent_alerts">???? ?????????</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>EPC</th>
+                  <th>Type</th>
+                  <th>Severity</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="overviewAlertsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 data-i18n="infra_summary">?????????? ????????</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Warehouse</th>
+                  <th>Code</th>
+                  <th>Zones</th>
+                </tr>
+              </thead>
+              <tbody id="overviewInfraBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: INVENTORY & TAGS -->
+    <section id="tab-inventory" class="tab-panel hidden">
+      <div class="card" style="margin-bottom:16px">
+        <h3 data-i18n="items_title">????? ???????</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label>Search (EPC / SKU / Name)</label>
+            <input id="itemSearch" placeholder="Search..." />
+          </div>
+          <div class="field">
+            <label>Status</label>
+            <select id="itemStatusFilter">
+              <option value="">All Statuses</option>
+              <option value="in_stock">in_stock</option>
+              <option value="in_transit">in_transit</option>
+              <option value="reserved">reserved</option>
+              <option value="staged">staged</option>
+              <option value="exited">exited</option>
+              <option value="missing">missing</option>
+              <option value="quarantined">quarantined</option>
+              <option value="retired">retired</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>EPC</th>
+                <th>Product</th>
+                <th>SKU</th>
+                <th>Status</th>
+                <th>Zone</th>
+              </tr>
+            </thead>
+            <tbody id="itemsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>RFID Tags</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>EPC</th>
+                  <th>Status</th>
+                  <th>Item ID</th>
+                </tr>
+              </thead>
+              <tbody id="tagsBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Products Catalog</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>SKU</th>
+                  <th>Category</th>
+                </tr>
+              </thead>
+              <tbody id="productsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE READS -->
+    <section id="tab-reads" class="tab-panel hidden">
+      <div class="card">
+        <h3 data-i18n="send_read_title">????? ????? RFID ????? (POST /reads)</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label>EPC Tag</label>
+            <input id="readEpc" class="mono" value="E28011606000020474" />
+          </div>
+          <div class="field">
+            <label>Reader ID (UUID)</label>
+            <input id="readReaderId" class="mono" value="55555555-5555-4555-8555-555555555501" />
+          </div>
+          <div class="field">
+            <label>Antenna Port</label>
+            <input id="readAntenna" class="mono" type="number" value="1" />
+          </div>
+          <div class="field">
+            <label>Signal Strength (RSSI)</label>
+            <input id="readRssi" class="mono" type="number" value="-48" />
+          </div>
+        </div>
+        <div class="row-actions" style="margin-bottom:12px">
+          <button class="primary" id="sendReadBtn">Send Read</button>
+          <button id="unknownEpcBtn">Unknown EPC Sample</button>
+        </div>
+        <pre id="readResultBox" class="mono" style="background:var(--panel-2);padding:12px;border-radius:8px;border:1px solid var(--border);overflow:auto">Ready.</pre>
+      </div>
+    </section>
+
+    <!-- TAB 4: ALERTS -->
+    <section id="tab-alerts" class="tab-panel hidden">
+      <div class="card">
+        <h3 data-i18n="alerts_title">????? ????????? ?????????</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label>Status Filter</label>
+            <select id="alertStatusFilter">
+              <option value="">All</option>
+              <option value="open" selected>open</option>
+              <option value="acknowledged">acknowledged</option>
+              <option value="resolved">resolved</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>EPC Filter</label>
+            <input id="alertEpcFilter" class="mono" placeholder="Filter by EPC..." />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Title / Type</th>
+                <th>EPC</th>
+                <th>Severity</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="alertsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: STOCKTAKE SESSIONS -->
+    <section id="tab-sessions" class="tab-panel hidden">
+      <div class="card" style="margin-bottom:16px">
+        <h3>????? ???? ??? ????? (POST /inventory/sessions)</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label>Session Name</label>
+            <input id="sessionNameInput" placeholder="Cycle Count - Main Zone" />
+          </div>
+          <div class="field">
+            <label>Warehouse</label>
+            <select id="sessionWarehouseSelect"></select>
+          </div>
+        </div>
+        <button class="primary" id="createSessionBtn">Create Session</button>
+      </div>
+
+      <div class="card">
+        <h3>????? ?????</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name / Code</th>
+                <th>Status</th>
+                <th>Expected</th>
+                <th>Scanned</th>
+                <th>Var</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="sessionsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: AUDIT & READINESS -->
+    <section id="tab-system" class="tab-panel hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h3>System Readiness (/readiness)</h3>
+          <pre id="readinessJson" class="mono" style="background:var(--panel-2);padding:12px;border-radius:8px;border:1px solid var(--border);overflow:auto">Loading...</pre>
+        </div>
+        <div class="card">
+          <h3>Recent Audit Logs (/audit-logs)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Entity</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="auditBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
 
   <script>
-    const API = "http://127.0.0.1:8000";
-    const DEFAULT_READER_ID = "55555555-5555-4555-8555-555555555501";
-    const DEFAULT_TENANT_ID = "11111111-1111-4111-8111-111111111111";
-
-    let currentAlertFilter = "all";
-    let currentAlertTypeFilter = "all";
-    let currentEpcFilter = "";
-    let currentSessionFilter = "all";
-    let cachedItems = null;
-    let cachedAlerts = null;
-    let cachedSessions = null;
-    let cachedLogs = null;
-    let autoRefreshTimer = null;
-
-    function initInputsFromStorage() {
-      const tEl = document.getElementById("tenantIdInput");
-      const rEl = document.getElementById("readerIdInput");
-      if (tEl) tEl.value = localStorage.getItem("nexus_tenant_id") || DEFAULT_TENANT_ID;
-      if (rEl) rEl.value = localStorage.getItem("nexus_reader_id") || DEFAULT_READER_ID;
-    }
-
-    function autofillSessionIdsFromExisting() {
-      if (!Array.isArray(cachedSessions) || cachedSessions.length === 0) return;
-      const latest = cachedSessions[0];
-      const wEl = document.getElementById("sessionWarehouseId");
-      const zEl = document.getElementById("sessionZoneId");
-      const uEl = document.getElementById("sessionStartedBy");
-      if (wEl && !wEl.value.trim() && latest.warehouse_id) wEl.value = latest.warehouse_id;
-      if (zEl && !zEl.value.trim() && latest.zone_id) zEl.value = latest.zone_id;
-      if (uEl && !uEl.value.trim() && latest.started_by) uEl.value = latest.started_by;
-    }
-
-    function saveContext() {
-      const tEl = document.getElementById("tenantIdInput");
-      const rEl = document.getElementById("readerIdInput");
-      if (tEl) localStorage.setItem("nexus_tenant_id", tEl.value.trim() || DEFAULT_TENANT_ID);
-      if (rEl) localStorage.setItem("nexus_reader_id", rEl.value.trim() || DEFAULT_READER_ID);
-    }
-
-    function saveContextAndReload() {
-      saveContext();
-      loadAll();
-    }
-
-    function getTenantId() {
-      const el = document.getElementById("tenantIdInput");
-      const val = (el && el.value ? el.value : localStorage.getItem("nexus_tenant_id") || DEFAULT_TENANT_ID).trim();
-      return val || DEFAULT_TENANT_ID;
-    }
-
-    function getReaderId() {
-      const el = document.getElementById("readerIdInput");
-      const val = (el && el.value ? el.value : localStorage.getItem("nexus_reader_id") || DEFAULT_READER_ID).trim();
-      return val || DEFAULT_READER_ID;
-    }
-
-    function apiHeaders(extra = {}) {
-      return Object.assign({ "X-Tenant-Id": getTenantId() }, extra);
-    }
-
-    function updateLastSynced() {
-      const el = document.getElementById("lastSynced");
-      if (!el) return;
-      el.textContent = new Date().toTimeString().slice(0, 8);
-    }
-
-    function updateOpenAlertBanner(alerts) {
-      const banner = document.getElementById("openAlertBanner");
-      const textEl = document.getElementById("openAlertBannerText");
-      if (!banner || !textEl) return;
-      if (!Array.isArray(alerts)) {
-        banner.className = "banner clean";
-        textEl.textContent = "Alerts feed status unavailable.";
-        return;
+    const I18N = {
+      ar: {
+        dir: "rtl",
+        langBtn: "EN",
+        title: "NEXUS RFID INTELLIGENCE",
+        subtitle: "???? ????? ?????????? ???????? ?????????? ??? RFID",
+        refresh: "?????",
+        tab_overview: "???? ????",
+        tab_inventory: "??????? ???????",
+        tab_reads: "?????? RFID ????????",
+        tab_alerts: "?????????",
+        tab_sessions: "????? ?????",
+        tab_system: "??????? ?????????",
+        kpi_items: "?????? ???????",
+        kpi_open_alerts: "??????? ??????",
+        kpi_sessions: "????? ?????",
+        kpi_audit: "????? ???????",
+        recent_alerts: "???? ?????????",
+        infra_summary: "?????????? ????????",
+        items_title: "????? ???????",
+        send_read_title: "????? ????? RFID ????? (POST /reads)",
+        alerts_title: "????? ????????? ?????????"
+      },
+      en: {
+        dir: "ltr",
+        langBtn: "AR",
+        title: "NEXUS RFID INTELLIGENCE",
+        subtitle: "Enterprise RFID Warehouse, Stocktake & Alert Operations",
+        refresh: "Refresh",
+        tab_overview: "Overview",
+        tab_inventory: "Inventory & Tags",
+        tab_reads: "Live RFID Reads",
+        tab_alerts: "Alerts",
+        tab_sessions: "Stocktake Sessions",
+        tab_system: "Audit & Readiness",
+        kpi_items: "Total Items",
+        kpi_open_alerts: "Open Alerts",
+        kpi_sessions: "Stocktake Sessions",
+        kpi_audit: "Audit Entries",
+        recent_alerts: "Recent Alerts",
+        infra_summary: "Warehouses & Zones",
+        items_title: "Inventory Items",
+        send_read_title: "Simulate / Submit RFID Read (POST /reads)",
+        alerts_title: "Operational Alerts"
       }
-      const openList = alerts.filter(a => a && a.status === "open");
-      if (openList.length === 0) {
-        banner.className = "banner clean";
-        textEl.innerHTML = `<span class="ok">All clear:</span> No open alerts right now.`;
-        return;
+    };
+
+    const state = {
+      lang: localStorage.getItem("nexus_lang") || "ar",
+      apiBase: localStorage.getItem("nexus_api_base") || "http://127.0.0.1:8000",
+      tenantId: localStorage.getItem("nexus_tenant_id") || "11111111-1111-4111-8111-111111111111",
+      apiKey: localStorage.getItem("nexus_api_key") || "",
+      items: [],
+      alerts: [],
+      sessions: [],
+      warehouses: [],
+      zones: [],
+      products: [],
+      tags: [],
+      audits: [],
+      readiness: null
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function applyLang() {
+      const dict = I18N[state.lang] || I18N.ar;
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = dict.dir;
+      document.getElementById("langBtn").textContent = dict.langBtn;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.textContent = dict[key];
+      });
+    }
+
+    function headers(withTenant = true) {
+      const h = { "Content-Type": "application/json" };
+      if (withTenant && state.tenantId.trim()) {
+        h["X-Tenant-Id"] = state.tenantId.trim();
       }
-      const top = openList[0];
-      const epc = top.epc || (top.evidence && top.evidence.epc) || "";
-      banner.className = "banner";
-      textEl.innerHTML = `
-        <strong>Open Alerts: ${openList.length}</strong>
-        <span class="muted">• Latest: <strong>${top.alert_type || "alert"}</strong> (${top.severity || "-"})${epc ? ` • EPC: <code dir="ltr">${epc}</code>` : ""}</span>
-      `;
-    }
-
-    function copyTextToResult(label, val) {
-      if (!val) return;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(val).catch(() => {});
+      if (state.apiKey.trim()) {
+        h["X-API-Key"] = state.apiKey.trim();
       }
-      document.getElementById("sendResult").textContent = `Copied ${label}: ${val}`;
+      return h;
     }
 
-    function exportSnapshotJson() {
-      const snapshot = {
-        exported_at: new Date().toISOString(),
-        tenant_id: getTenantId(),
-        reader_id: getReaderId(),
-        items: cachedItems,
-        alerts: cachedAlerts,
-        sessions: cachedSessions,
-        audit_logs: cachedLogs
-      };
-      const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `nexus-rfid-snapshot-${Date.now()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    function toggleAutoRefresh() {
-      const btn = document.getElementById("autoRefreshBtn");
-      if (autoRefreshTimer) {
-        clearInterval(autoRefreshTimer);
-        autoRefreshTimer = null;
-        if (btn) {
-          btn.textContent = "Auto-Refresh: OFF";
-          btn.classList.remove("active");
-        }
-      } else {
-        autoRefreshTimer = setInterval(loadAll, 5000);
-        if (btn) {
-          btn.textContent = "Auto-Refresh: ON (5s)";
-          btn.classList.add("active");
-        }
-        loadAll();
+    async function api(path, { method = "GET", body = null, withTenant = true } = {}) {
+      const base = state.apiBase.replace(/\/+$/, "");
+      const res = await fetch(`${base}${path}`, {
+        method,
+        headers: headers(withTenant),
+        body: body ? JSON.stringify(body) : null
+      });
+      const text = await res.text();
+      let data;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) {
+        const detail = (data && data.detail) ? data.detail : `HTTP ${res.status}`;
+        throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
       }
+      return data;
     }
 
-    async function checkHealth() {
-      const el = document.getElementById("status");
-      if (!el) return;
+    function asList(payload) {
+      if (Array.isArray(payload)) return payload;
+      if (payload && Array.isArray(payload.items)) return payload.items;
+      if (payload && Array.isArray(payload.data)) return payload.data;
+      return [];
+    }
+
+    async function checkHealthAndReadiness() {
+      const dot = document.getElementById("healthDot");
+      const textEl = document.getElementById("healthText");
       try {
-        const r = await fetch(`${API}/health`, { cache: "no-store" });
-        recordObservability(r);
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const d = await r.json();
-        el.className = "ok";
-        el.textContent = `Connected (${d.status || "OK"})`;
+        await api("/health", { withTenant: false });
+        let ready = null;
+        try { ready = await api("/readiness", { withTenant: false }); } catch {}
+        state.readiness = ready;
+        dot.className = "dot ok";
+        textEl.textContent = ready ? `Ready v${ready.version || "1.0.0"}` : "Connected";
+        document.getElementById("readinessJson").textContent = JSON.stringify(ready || { status: "ok" }, null, 2);
+        document.getElementById("kpiReadiness").textContent = ready
+          ? `DB: ${ready.database} | Tenants: ${ready.tenants_count}`
+          : "API Online";
       } catch (e) {
-        el.className = "err";
-        el.textContent = `Disconnected (${e && e.message ? e.message : "8000"})`;
+        dot.className = "dot bad";
+        textEl.textContent = "Offline";
+        showToast(e.message);
       }
     }
 
-    function isSessionClosed(statusVal) {
-      return ["closed", "completed", "cancelled"].includes(String(statusVal || "").toLowerCase());
-    }
-
-    
-    let lastRequestId = "";
-    function recordObservability(res) {
-      if (!res || !res.headers) return;
-      const reqId = res.headers.get("X-Request-Id");
-      const procTime = res.headers.get("X-Process-Time");
-      if (reqId) lastRequestId = reqId;
-      const latEl = document.getElementById("apiLatency");
-      if (latEl && procTime) latEl.textContent = procTime;
-    }
-    function renderAlertBreakdown(alerts) {
-      const el = document.getElementById("alertBreakdown");
-      if (!el) return;
-      if (!Array.isArray(alerts) || alerts.length === 0) {
-        el.textContent = "";
-        return;
+    async function loadTenants() {
+      const sel = document.getElementById("tenantSelect");
+      const inp = document.getElementById("tenantInput");
+      inp.value = state.tenantId;
+      try {
+        const list = asList(await api("/tenants", { withTenant: false }));
+        sel.innerHTML = "";
+        list.forEach((t) => {
+          const opt = document.createElement("option");
+          opt.value = t.id;
+          opt.textContent = `${t.name} (${t.plan_type || "standard"})`;
+          if (String(t.id).toLowerCase() === state.tenantId.toLowerCase()) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        if (list.length && !list.some((t) => String(t.id).toLowerCase() === state.tenantId.toLowerCase())) {
+          state.tenantId = String(list[0].id);
+          inp.value = state.tenantId;
+          sel.value = state.tenantId;
+          localStorage.setItem("nexus_tenant_id", state.tenantId);
+        }
+      } catch {
+        // Keep manual tenant ID if /tenants requires tenant or is empty
       }
-      const counts = {};
-      for (const a of alerts) {
-        if (!a) continue;
-        const k = a.alert_type || "other";
-        counts[k] = (counts[k] || 0) + 1;
-      }
-      const parts = Object.entries(counts)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([k, v]) => `${k}: ${v}`);
-      el.textContent = parts.length ? `By type -> ${parts.join(" ? ")}` : "";
-    }
-
-    function updateKpis(items, alerts, sessions, logs) {
-      document.getElementById("kpiItems").textContent = Array.isArray(items) ? items.length : "-";
-      document.getElementById("kpiAlerts").textContent = Array.isArray(alerts) ? alerts.length : "-";
-      document.getElementById("kpiOpenAlerts").textContent = Array.isArray(alerts)
-        ? alerts.filter(a => a && a.status === "open").length
-        : "-";
-      const sEl = document.getElementById("kpiSessions");
-      if (sEl) sEl.textContent = Array.isArray(sessions) ? sessions.length : "-";
-      const aSessEl = document.getElementById("kpiActiveSessions");
-      if (aSessEl) {
-        aSessEl.textContent = Array.isArray(sessions)
-          ? sessions.filter(s => s && !isSessionClosed(s.status)).length
-          : "-";
-      }
-      const lEl = document.getElementById("kpiLogs");
-      if (lEl) lEl.textContent = Array.isArray(logs) ? logs.length : "-";
-      updateOpenAlertBanner(alerts);
-      renderAlertBreakdown(alerts);
-    }
-
-    function setAlertFilter(filter) {
-      currentAlertFilter = filter;
-      document.getElementById("filterAll").classList.toggle("active", filter === "all");
-      document.getElementById("filterOpen").classList.toggle("active", filter === "open");
-      document.getElementById("filterAcknowledged").classList.toggle("active", filter === "acknowledged");
-      document.getElementById("filterResolved").classList.toggle("active", filter === "resolved");
-      renderDataView();
-    }
-
-    function setAlertTypeFilter(typeVal) {
-      currentAlertTypeFilter = typeVal || "all";
-      renderDataView();
-    }
-
-    function setEpcFilter(epcVal) {
-      currentEpcFilter = (epcVal || "").trim().toLowerCase();
-      renderDataView();
-    }
-
-    function setSessionFilter(filter) {
-      currentSessionFilter = filter || "all";
-      document.getElementById("sessFilterAll").classList.toggle("active", currentSessionFilter === "all");
-      document.getElementById("sessFilterActive").classList.toggle("active", currentSessionFilter === "active");
-      document.getElementById("sessFilterClosed").classList.toggle("active", currentSessionFilter === "closed");
-      renderDataView();
-    }
-
-    function resetFilters() {
-      currentAlertFilter = "all";
-      currentAlertTypeFilter = "all";
-      currentEpcFilter = "";
-      currentSessionFilter = "all";
-      document.getElementById("filterAll").classList.add("active");
-      document.getElementById("filterOpen").classList.remove("active");
-      document.getElementById("filterAcknowledged").classList.remove("active");
-      document.getElementById("filterResolved").classList.remove("active");
-      document.getElementById("sessFilterAll").classList.add("active");
-      document.getElementById("sessFilterActive").classList.remove("active");
-      document.getElementById("sessFilterClosed").classList.remove("active");
-      const typeSel = document.getElementById("alertTypeFilter");
-      if (typeSel) typeSel.value = "all";
-      const epcInp = document.getElementById("epcFilter");
-      if (epcInp) epcInp.value = "";
-      const itemInp = document.getElementById("itemSearch");
-      if (itemInp) itemInp.value = "";
-      const auditInp = document.getElementById("auditSearch");
-      if (auditInp) auditInp.value = "";
-      renderDataView();
-    }
-
-    function getFilteredAlerts() {
-      if (!Array.isArray(cachedAlerts)) return cachedAlerts;
-      return cachedAlerts.filter(a => {
-        if (!a) return false;
-        const statusOk = currentAlertFilter === "all" || a.status === currentAlertFilter;
-        const typeOk = currentAlertTypeFilter === "all" || (a.alert_type || "") === currentAlertTypeFilter;
-        const epcVal = String(a.epc || (a.evidence && a.evidence.epc) || "").toLowerCase();
-        const epcOk = !currentEpcFilter || epcVal.includes(currentEpcFilter);
-        return statusOk && typeOk && epcOk;
-      });
-    }
-
-    function getFilteredSessions() {
-      if (!Array.isArray(cachedSessions)) return cachedSessions;
-      return cachedSessions.filter(s => {
-        if (!s) return false;
-        if (currentSessionFilter === "active") return !isSessionClosed(s.status);
-        if (currentSessionFilter === "closed") return isSessionClosed(s.status);
-        return true;
-      });
-    }
-
-    function useItemEpcForRead(epc) {
-      const epcInput = document.getElementById("epc");
-      if (epcInput && epc) {
-        epcInput.value = epc;
-        epcInput.focus();
-      }
-    }
-
-    function showItemDetail(index) {
-      const box = document.getElementById("itemDetailBox");
-      if (!box || !Array.isArray(cachedItems) || !cachedItems[index]) return;
-      const it = cachedItems[index];
-      const epc = it.epc || "-";
-      box.style.display = "block";
-      box.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-          <strong>Item Details: <code dir="ltr">${epc}</code></strong>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="mini" onclick="useItemEpcForRead('${epc}')">Load into Simulator</button>
-            <button type="button" class="mini secondary" onclick="document.getElementById('itemDetailBox').style.display='none'">Close</button>
-          </div>
-        </div>
-        <div class="muted">
-          ID: ${it.id || "-"} • SKU: ${it.sku || it.name || "-"} • Status: ${it.status || "-"} • Zone: ${it.zone_id || "-"} • Last Seen: ${it.last_seen_at || "-"}
-        </div>
-      `;
-    }
-
-    function renderItemsList() {
-      const container = document.getElementById("itemsList");
-      if (!container) return;
-      if (!Array.isArray(cachedItems)) {
-        container.innerHTML = `<div class="item-row"><span class="muted">No items list available.</span></div>`;
-        return;
-      }
-      const q = ((document.getElementById("itemSearch") && document.getElementById("itemSearch").value) || "").trim().toLowerCase();
-      const indexed = cachedItems.map((it, idx) => ({ it, idx })).filter(({ it }) => {
-        if (!it) return false;
-        if (!q) return true;
-        return String(it.epc || "").toLowerCase().includes(q)
-          || String(it.sku || it.name || "").toLowerCase().includes(q)
-          || String(it.status || "").toLowerCase().includes(q);
-      });
-      if (indexed.length === 0) {
-        container.innerHTML = `<div class="item-row"><span class="muted">No matching items.</span></div>`;
-        return;
-      }
-      container.innerHTML = indexed.slice(0, 20).map(({ it, idx }) => {
-        const epc = it.epc || "-";
-        const label = it.sku || it.name || it.id || "";
-        const st = it.status || "-";
-        return `
-          <div class="item-row" onclick="showItemDetail(${idx})" title="Click for item details">
-            <div>
-              <code dir="ltr">${epc}</code>
-              ${label ? `<span class="muted"> — ${label}</span>` : ""}
-            </div>
-            <span class="badge">${st}</span>
-          </div>
-        `;
-      }).join("");
-    }
-
-    
-    function formatSessionVariance(s) {
-      if (!s || s.expected_count === null || s.expected_count === undefined) return "";
-      const scanned = Number(s.scanned_count ?? 0);
-      const expected = Number(s.expected_count ?? 0);
-      const diff = scanned - expected;
-      const sign = diff > 0 ? "+" : "";
-      return ` ? Var: ${sign}${diff} (${scanned}/${expected})`;
-    }
-
-    function renderAlertList(filteredAlerts) {
-      const container = document.getElementById("alertList");
-      if (!Array.isArray(filteredAlerts)) {
-        container.innerHTML = "";
-        return;
-      }
-      if (filteredAlerts.length === 0) {
-        container.innerHTML = `<div class="alert-item">No alerts match the current filter.</div>`;
-        return;
-      }
-      container.innerHTML = filteredAlerts.map(a => {
-        const safeId = String(a.id || "");
-        const shortId = safeId.slice(0, 8);
-        const st = a.status || "open";
-        const epc = a.epc || (a.evidence && a.evidence.epc) || "";
-        const title = a.title || a.alert_type || "alert";
-        const canAck = st !== "acknowledged" && st !== "resolved";
-        const canRes = st !== "resolved";
-        return `
-          <div class="alert-item">
-            <div class="alert-meta">
-              <div class="alert-top">
-                <span class="badge ${st}">${st}</span>
-                <strong>${a.alert_type || "alert"}</strong>
-                <span>(${a.severity || "-"})</span>
-                <code dir="ltr">${shortId}</code>
-              </div>
-              <div class="muted">${title}${epc ? ` • EPC: ${epc}` : ""}</div>
-            </div>
-            <div class="alert-actions">
-              ${canAck ? `<button type="button" class="btn-ack" onclick="updateAlertStatus('${safeId}', 'acknowledged')">Acknowledge</button>` : ""}
-              ${canRes ? `<button type="button" class="btn-res" onclick="updateAlertStatus('${safeId}', 'resolved')">Resolve</button>` : ""}
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderSessionsList() {
-      const container = document.getElementById("sessionsList");
-      if (!container) return;
-      if (!Array.isArray(cachedSessions)) {
-        container.innerHTML = `<div class="session-row"><span class="muted">Sessions endpoint unavailable or empty.</span></div>`;
-        return;
-      }
-      const filtered = getFilteredSessions();
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="session-row"><span class="muted">No inventory sessions match this filter.</span></div>`;
-        return;
-      }
-      
-      function formatSessionVariance(sess) {
-        if (!sess || sess.expected_count === null || sess.expected_count === undefined) return "";
-        const scanned = Number(sess.scanned_count ?? 0);
-        const expected = Number(sess.expected_count ?? 0);
-        const diff = scanned - expected;
-        const sign = diff > 0 ? "+" : "";
-        return ` ? Var: ${sign}${diff} (${scanned}/${expected})`;
-      }
-      function sessionVarianceBadge(sess) {
-        const v = formatSessionVariance(sess);
-        return v ? `<span class="muted">${v}</span>` : "";
-      }
-
-      container.innerHTML = filtered.slice(0, 15).map(s => {
-        const id = String(s.id || "");
-        const shortId = id.slice(0, 8);
-        const zoneShort = String(s.zone_id || "").slice(0, 8);
-        const exp = s.expected_count !== undefined && s.expected_count !== null ? ` • Exp: ${s.expected_count}` : "";
-        const sc = s.scanned_count !== undefined && s.scanned_count !== null ? ` • Scanned: ${s.scanned_count}` : "";
-        const st = String(s.status || "active");
-        const closed = isSessionClosed(st);
-        return `
-          <div class="session-row">
-            <div>
-              <strong>Session ${shortId}</strong>
-              <span class="muted"> • Zone: ${zoneShort}${sc}${exp}</span>${sessionVarianceBadge(s)}
-            </div>
-            <div class="alert-actions">
-              <span class="badge ${st.toLowerCase()}">${st}</span>
-              ${id ? `<button type="button" class="secondary mini" onclick="copyTextToResult('Session ID', '${id}')">Copy ID</button>` : ""}
-              ${!closed && id ? `<button type="button" class="warn" onclick="closeInventorySession('${id}')">Close Session</button>` : ""}
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderAuditLogsList() {
-      const container = document.getElementById("auditLogsList");
-      if (!container) return;
-      if (!Array.isArray(cachedLogs)) {
-        container.innerHTML = `<div class="audit-row"><span class="muted">Audit logs unavailable or empty.</span></div>`;
-        return;
-      }
-      const q = ((document.getElementById("auditSearch") && document.getElementById("auditSearch").value) || "").trim().toLowerCase();
-      const filtered = cachedLogs.filter(log => {
-        if (!log) return false;
-        if (!q) return true;
-        return String(log.action || log.event_type || "").toLowerCase().includes(q)
-          || String(log.entity_type || "").toLowerCase().includes(q)
-          || String(log.entity_id || "").toLowerCase().includes(q);
-      });
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="audit-row"><span class="muted">No matching audit logs.</span></div>`;
-        return;
-      }
-      container.innerHTML = filtered.slice(0, 20).map(log => {
-        const action = log.action || log.event_type || "event";
-        const entity = log.entity_type ? `${log.entity_type}:${String(log.entity_id || "").slice(0, 8)}` : "";
-        const ts = log.created_at ? String(log.created_at).replace("T", " ").slice(0, 19) : "";
-        return `
-          <div class="audit-row">
-            <div>
-              <strong>${action}</strong>
-              ${entity ? `<span class="muted"> • ${entity}</span>` : ""}
-            </div>
-            <span class="muted">${ts}</span>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderDataView() {
-      if (cachedItems === null && cachedAlerts === null && cachedSessions === null && cachedLogs === null) return;
-      const filteredAlerts = getFilteredAlerts();
-      const filteredSessions = getFilteredSessions();
-      renderAlertList(filteredAlerts);
-      renderItemsList();
-      renderSessionsList();
-      renderAuditLogsList();
-      document.getElementById("dataView").textContent = JSON.stringify(
-        {
-          alertFilter: currentAlertFilter,
-          typeFilter: currentAlertTypeFilter,
-          epcFilter: currentEpcFilter,
-          sessionFilter: currentSessionFilter,
-          items: cachedItems,
-          alerts: filteredAlerts,
-          sessions: filteredSessions,
-          auditLogs: cachedLogs
-        },
-        null,
-        2
-      );
     }
 
     async function loadAll() {
-      await checkHealth();
-      try {
-        const [itemsRes, alertsRes, sessionsRes, logsRes] = await Promise.all([
-          fetch(`${API}/items`, { headers: apiHeaders(), cache: "no-store" }),
-          fetch(`${API}/alerts`, { headers: apiHeaders(), cache: "no-store" }),
-          fetch(`${API}/inventory/sessions`, { headers: apiHeaders(), cache: "no-store" }).catch(() => null),
-          fetch(`${API}/audit-logs`, { headers: apiHeaders(), cache: "no-store" }).catch(() => null)
-        ]);
-        cachedItems = itemsRes.ok ? await itemsRes.json() : `Status ${itemsRes.status}`;
-        cachedAlerts = alertsRes.ok ? await alertsRes.json() : `Status ${alertsRes.status}`;
-        cachedSessions = sessionsRes && sessionsRes.ok ? await sessionsRes.json() : null;
-        cachedLogs = logsRes && logsRes.ok ? await logsRes.json() : null;
-        autofillSessionIdsFromExisting();
-        updateKpis(cachedItems, cachedAlerts, cachedSessions, cachedLogs);
-        renderDataView();
-        updateLastSynced();
-      } catch (err) {
-        updateKpis(null, null, null, null);
-        document.getElementById("dataView").textContent = "Fetch Error: " + (err && err.message ? err.message : String(err));
-      }
+      state.apiBase = document.getElementById("apiBaseInput").value.trim() || "http://127.0.0.1:8000";
+      state.tenantId = document.getElementById("tenantInput").value.trim();
+      state.apiKey = document.getElementById("apiKeyInput").value.trim();
+      localStorage.setItem("nexus_api_base", state.apiBase);
+      localStorage.setItem("nexus_tenant_id", state.tenantId);
+      localStorage.setItem("nexus_api_key", state.apiKey);
+
+      await checkHealthAndReadiness();
+      if (!state.tenantId) return;
+
+      const results = await Promise.allSettled([
+        api("/items"),
+        api("/alerts"),
+        api("/inventory/sessions"),
+        api("/warehouses"),
+        api("/zones"),
+        api("/products"),
+        api("/tags"),
+        api("/audit-logs")
+      ]);
+
+      state.items = results[0].status === "fulfilled" ? asList(results[0].value) : [];
+      state.alerts = results[1].status === "fulfilled" ? asList(results[1].value) : [];
+      state.sessions = results[2].status === "fulfilled" ? asList(results[2].value) : [];
+      state.warehouses = results[3].status === "fulfilled" ? asList(results[3].value) : [];
+      state.zones = results[4].status === "fulfilled" ? asList(results[4].value) : [];
+      state.products = results[5].status === "fulfilled" ? asList(results[5].value) : [];
+      state.tags = results[6].status === "fulfilled" ? asList(results[6].value) : [];
+      state.audits = results[7].status === "fulfilled" ? asList(results[7].value) : [];
+
+      renderOverview();
+      renderInventory();
+      renderAlerts();
+      renderSessions();
+      renderSystem();
     }
 
-    async function createInventorySession() {
-      saveContext();
-      const warehouse_id = (document.getElementById("sessionWarehouseId").value || "").trim();
-      const zone_id = (document.getElementById("sessionZoneId").value || "").trim();
-      const started_by = (document.getElementById("sessionStartedBy").value || "").trim();
-      const expRaw = (document.getElementById("sessionExpectedCount").value || "").trim();
+    function renderOverview() {
+      const openAlerts = state.alerts.filter((a) => (a.status || "").toLowerCase() === "open").length;
+      const activeSessions = state.sessions.filter((s) => (s.status || "").toLowerCase() !== "closed").length;
 
-      if (!warehouse_id || !zone_id || !started_by) {
-        document.getElementById("sendResult").textContent = "Please fill Warehouse ID, Zone ID, and Started By (UUIDs).";
-        return;
-      }
+      document.getElementById("kpiItems").textContent = state.items.length;
+      document.getElementById("kpiProducts").textContent = `Products: ${state.products.length} | Tags: ${state.tags.length}`;
+      document.getElementById("kpiOpenAlerts").textContent = openAlerts;
+      document.getElementById("kpiTotalAlerts").textContent = `Total Alerts: ${state.alerts.length}`;
+      document.getElementById("kpiSessions").textContent = state.sessions.length;
+      document.getElementById("kpiActiveSessions").textContent = `Open/Active: ${activeSessions}`;
+      document.getElementById("kpiAudit").textContent = state.audits.length;
 
-      const payload = { warehouse_id, zone_id, started_by };
-      if (expRaw !== "") payload.expected_count = Number(expRaw);
+      const alertsBody = document.getElementById("overviewAlertsBody");
+      alertsBody.innerHTML = state.alerts.slice(0, 6).map((a) => `
+        <tr>
+          <td class="mono">${a.epc || "-"}</td>
+          <td>${a.alert_type || a.type || "-"}</td>
+          <td>${a.severity || "-"}</td>
+          <td><span class="badge ${a.status || ""}">${a.status || "-"}</span></td>
+        </tr>
+      `).join("") || `<tr><td colspan="4" class="muted">No alerts</td></tr>`;
 
+      const zoneCountByWh = {};
+      state.zones.forEach((z) => {
+        const k = z.warehouse_id || "";
+        zoneCountByWh[k] = (zoneCountByWh[k] || 0) + 1;
+      });
+
+      const infraBody = document.getElementById("overviewInfraBody");
+      infraBody.innerHTML = state.warehouses.map((w) => `
+        <tr>
+          <td>${w.name || "-"}</td>
+          <td class="mono">${w.code || "-"}</td>
+          <td>${zoneCountByWh[w.id] || 0}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="3" class="muted">No warehouses</td></tr>`;
+
+      const whSelect = document.getElementById("sessionWarehouseSelect");
+      whSelect.innerHTML = state.warehouses.map((w) => `<option value="${w.id}">${w.name} (${w.code || ""})</option>`).join("");
+    }
+
+    function renderInventory() {
+      const q = document.getElementById("itemSearch").value.trim().toLowerCase();
+      const st = document.getElementById("itemStatusFilter").value;
+      const prodMap = Object.fromEntries(state.products.map((p) => [p.id, p]));
+      const zoneMap = Object.fromEntries(state.zones.map((z) => [z.id, z]));
+
+      const filtered = state.items.filter((it) => {
+        if (st && (it.status || "") !== st) return false;
+        if (!q) return true;
+        const p = prodMap[it.product_id] || {};
+        const hay = `${it.epc || ""} ${p.name || ""} ${p.sku || ""} ${it.status || ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      document.getElementById("itemsBody").innerHTML = filtered.map((it) => {
+        const p = prodMap[it.product_id] || {};
+        const z = zoneMap[it.zone_id] || {};
+        return `
+          <tr>
+            <td class="mono">${it.epc || "-"}</td>
+            <td>${p.name || it.product_name || "-"}</td>
+            <td class="mono">${p.sku || "-"}</td>
+            <td><span class="badge ${it.status || ""}">${it.status || "-"}</span></td>
+            <td>${z.name || it.zone_name || "-"}</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="5" class="muted">No matching items</td></tr>`;
+
+      document.getElementById("tagsBody").innerHTML = state.tags.slice(0, 25).map((t) => `
+        <tr>
+          <td class="mono">${t.epc || "-"}</td>
+          <td><span class="badge ${t.status || ""}">${t.status || "-"}</span></td>
+          <td class="mono">${t.item_id ? String(t.item_id).slice(0, 8) : "-"}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="3" class="muted">No tags</td></tr>`;
+
+      document.getElementById("productsBody").innerHTML = state.products.map((p) => `
+        <tr>
+          <td>${p.name || "-"}</td>
+          <td class="mono">${p.sku || "-"}</td>
+          <td>${p.category || "-"}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="3" class="muted">No products</td></tr>`;
+    }
+
+    function renderAlerts() {
+      const st = document.getElementById("alertStatusFilter").value;
+      const epc = document.getElementById("alertEpcFilter").value.trim().toLowerCase();
+      const filtered = state.alerts.filter((a) => {
+        if (st && (a.status || "") !== st) return false;
+        if (epc && !(a.epc || "").toLowerCase().includes(epc)) return false;
+        return true;
+      });
+
+      document.getElementById("alertsBody").innerHTML = filtered.map((a) => `
+        <tr>
+          <td><strong>${a.title || a.alert_type || "-"}</strong><div class="muted">${a.alert_type || ""}</div></td>
+          <td class="mono">${a.epc || "-"}</td>
+          <td>${a.severity || "-"}</td>
+          <td><span class="badge ${a.status || ""}">${a.status || "-"}</span></td>
+          <td>
+            <div class="row-actions">
+              <button class="warn" onclick="updateAlert('${a.id}', 'acknowledged')">Acknowledge</button>
+              <button class="ok" onclick="updateAlert('${a.id}', 'resolved')">Resolve</button>
+            </div>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="muted">No alerts</td></tr>`;
+    }
+
+    async function updateAlert(alertId, status) {
       try {
-        const res = await fetch(`${API}/inventory/sessions`, {
-          method: "POST",
-          headers: apiHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify(payload)
-        });
-        const txt = await res.text();
-        document.getElementById("sendResult").textContent = `POST /inventory/sessions -> HTTP ${res.status}\n${txt}`;
-        if (res.ok) document.getElementById("sessionExpectedCount").value = "";
+        await api(`/alerts/${alertId}`, { method: "PATCH", body: { status } });
+        showToast(`Alert -> ${status}`);
         await loadAll();
-      } catch (err) {
-        document.getElementById("sendResult").textContent = String(err);
+      } catch (e) {
+        showToast(e.message);
       }
     }
 
-    async function closeInventorySession(sessionId) {
-      if (!sessionId) return;
-      saveContext();
+    function renderSessions() {
+      document.getElementById("sessionsBody").innerHTML = state.sessions.map((s) => {
+        const expected = s.expected_count ?? s.expected_items ?? 0;
+        const scanned = s.scanned_count ?? s.seen_items ?? 0;
+        const variance = s.variance_count ?? (scanned - expected);
+        const isClosed = (s.status || "").toLowerCase() === "closed";
+        return `
+          <tr>
+            <td><strong>${s.name || s.code || String(s.id).slice(0, 8)}</strong></td>
+            <td><span class="badge ${s.status || ""}">${s.status || "-"}</span></td>
+            <td class="mono">${expected}</td>
+            <td class="mono">${scanned}</td>
+            <td class="mono">${variance}</td>
+            <td>
+              ${isClosed
+                ? `<span class="muted">Closed</span>`
+                : `<button class="ok" onclick="closeSession('${s.id}')">Close</button>`}
+            </td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="6" class="muted">No sessions</td></tr>`;
+    }
+
+    async function closeSession(sessionId) {
       try {
-        const res = await fetch(`${API}/inventory/sessions/${sessionId}/close`, {
-          method: "POST",
-          headers: apiHeaders()
-        });
-        const txt = await res.text();
-        document.getElementById("sendResult").textContent = `POST /inventory/sessions/${sessionId}/close -> HTTP ${res.status}\n${txt}`;
+        await api(`/inventory/sessions/${sessionId}/close`, { method: "POST" });
+        showToast("Session closed");
         await loadAll();
-      } catch (err) {
-        document.getElementById("sendResult").textContent = String(err);
+      } catch (e) {
+        showToast(e.message);
       }
     }
 
-    async function sendRead() {
-      saveContext();
+    function renderSystem() {
+      document.getElementById("auditBody").innerHTML = state.audits.slice(0, 20).map((log) => `
+        <tr>
+          <td><span class="badge">${log.action || "-"}</span></td>
+          <td>${log.entity_type || "-"}</td>
+          <td class="mono">${log.created_at ? String(log.created_at).replace("T", " ").slice(0, 19) : "-"}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="3" class="muted">No audit logs</td></tr>`;
+    }
+
+    // Events
+    document.getElementById("tabsBar").addEventListener("click", (e) => {
+      const btn = e.target.closest(".tab-btn");
+      if (!btn) return;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.getAttribute("data-tab");
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
+      document.getElementById(`tab-${target}`).classList.remove("hidden");
+    });
+
+    document.getElementById("tenantSelect").addEventListener("change", (e) => {
+      document.getElementById("tenantInput").value = e.target.value;
+      loadAll();
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadAll);
+    document.getElementById("itemSearch").addEventListener("input", renderInventory);
+    document.getElementById("itemStatusFilter").addEventListener("change", renderInventory);
+    document.getElementById("alertStatusFilter").addEventListener("change", renderAlerts);
+    document.getElementById("alertEpcFilter").addEventListener("input", renderAlerts);
+
+    document.getElementById("langBtn").addEventListener("click", () => {
+      state.lang = state.lang === "ar" ? "en" : "ar";
+      localStorage.setItem("nexus_lang", state.lang);
+      applyLang();
+    });
+
+    document.getElementById("unknownEpcBtn").addEventListener("click", () => {
+      const randHex = Math.floor(Math.random() * 0xffff).toString(16).padStart(4, "0").toUpperCase();
+      document.getElementById("readEpc").value = `E28011606000020${randHex}`;
+    });
+
+    document.getElementById("sendReadBtn").addEventListener("click", async () => {
       const payload = {
-        antenna_port: 1,
-        reader_id: getReaderId(),
-        epc: document.getElementById("epc").value.trim(),
-        rssi: Number(document.getElementById("rssi").value)
+        epc: document.getElementById("readEpc").value.trim(),
+        reader_id: document.getElementById("readReaderId").value.trim(),
+        antenna_port: Number(document.getElementById("readAntenna").value || 1),
+        rssi: Number(document.getElementById("readRssi").value || -48),
+        observed_at: new Date().toISOString()
       };
       try {
-        const res = await fetch(`${API}/reads`, {
-          method: "POST",
-          headers: apiHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify(payload)
-        });
-        const txt = await res.text();
-        document.getElementById("sendResult").textContent = `HTTP ${res.status}\n${txt}`;
+        const res = await api("/reads", { method: "POST", body: payload });
+        document.getElementById("readResultBox").textContent = JSON.stringify(res, null, 2);
+        showToast("RFID read recorded");
         await loadAll();
-      } catch (err) {
-        document.getElementById("sendResult").textContent = String(err);
+      } catch (e) {
+        document.getElementById("readResultBox").textContent = `Error: ${e.message}`;
+        showToast(e.message);
       }
-    }
+    });
 
-    async function sendQuickUnknownRead() {
-      saveContext();
-      const unknownEpc = "E28011606000020" + Math.floor(100 + Math.random() * 900);
+    document.getElementById("createSessionBtn").addEventListener("click", async () => {
+      const name = document.getElementById("sessionNameInput").value.trim() || `Count ${new Date().toISOString().slice(0, 10)}`;
+      const warehouse_id = document.getElementById("sessionWarehouseSelect").value;
       try {
-        const res = await fetch(`${API}/reads`, {
-          method: "POST",
-          headers: apiHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({
-            epc: unknownEpc,
-            reader_id: getReaderId(),
-            antenna_port: 1,
-            rssi: -52
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        document.getElementById("sendResult").textContent = `POST /reads (${unknownEpc}) -> HTTP ${res.status}\n${JSON.stringify(data, null, 2)}`;
+        await api("/inventory/sessions", { method: "POST", body: { name, warehouse_id } });
+        document.getElementById("sessionNameInput").value = "";
+        showToast("Stocktake session created");
         await loadAll();
-      } catch (err) {
-        document.getElementById("sendResult").textContent = String(err);
+      } catch (e) {
+        showToast(e.message);
       }
-    }
+    });
 
-    async function updateAlertStatus(alertId, nextStatus) {
-      if (!alertId) return;
-      try {
-        const res = await fetch(`${API}/alerts/${alertId}`, {
-          method: "PATCH",
-          headers: apiHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({ status: nextStatus })
-        });
-        const txt = await res.text();
-        document.getElementById("sendResult").textContent = `PATCH /alerts/${alertId} -> HTTP ${res.status}\n${txt}`;
-        await loadAll();
-      } catch (err) {
-        document.getElementById("sendResult").textContent = String(err);
-      }
-    }
-
-    initInputsFromStorage();
-    loadAll();
+    // Boot
+    document.getElementById("apiBaseInput").value = state.apiBase;
+    document.getElementById("apiKeyInput").value = state.apiKey;
+    applyLang();
+    loadTenants().then(loadAll);
   </script>
 </body>
 </html>
