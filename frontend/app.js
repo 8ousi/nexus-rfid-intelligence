@@ -703,3 +703,50 @@ document.getElementById("runExitBurstBtn")?.addEventListener("click", async () =
   toast("Burst sequence (3 reads) completed");
   await syncAll(false);
 });
+function renderFilteredAudits() {
+  const tbody = document.querySelector("#auditTable tbody");
+  const actionSel = document.getElementById("auditActionFilter");
+  const qInput = document.getElementById("auditSearchInput");
+  if (!tbody) return;
+
+  const logs = Array.isArray(state.audits) ? state.audits : [];
+  if (actionSel) {
+    const prev = actionSel.value;
+    const actions = Array.from(new Set(logs.map((l) => l.action).filter(Boolean))).sort();
+    actionSel.innerHTML = `<option value="">All Actions (${logs.length})</option>` +
+      actions.map((a) => `<option value="${a}">${a}</option>`).join("");
+    if (prev && actions.includes(prev)) actionSel.value = prev;
+  }
+
+  const q = (qInput?.value || "").trim().toLowerCase();
+  const act = actionSel?.value || "";
+  const filtered = logs.filter((log) => {
+    if (act && log.action !== act) return false;
+    if (!q) return true;
+    const blob = `${log.action || ""} ${log.entity_type || ""} ${log.entity_id || ""} ${log.actor_user_id || ""} ${JSON.stringify(log.details || log.metadata || {})}`.toLowerCase();
+    return blob.includes(q);
+  });
+
+  tbody.innerHTML = filtered.length
+    ? filtered.map((log) => {
+        const meta = log.details || log.metadata || {};
+        const metaStr = typeof meta === "string" ? meta : JSON.stringify(meta);
+        return `<tr>
+          <td class="mono">${fmt(log.created_at)}</td>
+          <td><span class="badge">${log.action || "-"}</span></td>
+          <td class="mono">${log.entity_type || "-"} · ${String(log.entity_id || "-").slice(0, 8)}</td>
+          <td class="mono">${String(log.actor_user_id || "system").slice(0, 8)}</td>
+          <td class="mono muted" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title='${metaStr.replace(/'/g, "&apos;")}'>${metaStr}</td>
+        </tr>`;
+      }).join("")
+    : `<tr><td colspan="5" class="muted">No audit logs match the current filter.</td></tr>`;
+}
+
+const _prevRenderBeforeAudit = typeof render === "function" ? render : null;
+render = function() {
+  if (_prevRenderBeforeAudit) _prevRenderBeforeAudit();
+  renderFilteredAudits();
+};
+
+document.getElementById("auditSearchInput")?.addEventListener("input", renderFilteredAudits);
+document.getElementById("auditActionFilter")?.addEventListener("change", renderFilteredAudits);
