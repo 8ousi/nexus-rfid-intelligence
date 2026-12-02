@@ -70,6 +70,7 @@
     <div style="display:flex;gap:8px;align-items:flex-end;margin-top:14px;">
       <button type="button" onclick="loadAll()">Refresh Data</button>
       <button id="autoRefreshBtn" type="button" class="secondary" onclick="toggleAutoRefresh()">Auto-Refresh: OFF</button>
+      <button type="button" class="secondary" onclick="resetFilters()">Reset Filters</button>
     </div>
   </div>
 
@@ -101,6 +102,7 @@
         <div class="kpi">Alerts: <strong id="kpiAlerts">-</strong></div>
         <div class="kpi">Open: <strong id="kpiOpenAlerts">-</strong></div>
         <div class="kpi">Sessions: <strong id="kpiSessions">-</strong></div>
+        <div class="kpi">Active Sess.: <strong id="kpiActiveSessions">-</strong></div>
         <div class="kpi">Logs: <strong id="kpiLogs">-</strong></div>
       </div>
       <div class="filters" aria-label="Filter alerts">
@@ -250,6 +252,12 @@
         : "-";
       const sEl = document.getElementById("kpiSessions");
       if (sEl) sEl.textContent = Array.isArray(sessions) ? sessions.length : "-";
+      const aSessEl = document.getElementById("kpiActiveSessions");
+      if (aSessEl) {
+        aSessEl.textContent = Array.isArray(sessions)
+          ? sessions.filter(s => s && !["closed", "completed", "cancelled"].includes(String(s.status || "").toLowerCase())).length
+          : "-";
+      }
       const lEl = document.getElementById("kpiLogs");
       if (lEl) lEl.textContent = Array.isArray(logs) ? logs.length : "-";
     }
@@ -270,6 +278,25 @@
 
     function setEpcFilter(epcVal) {
       currentEpcFilter = (epcVal || "").trim().toLowerCase();
+      renderDataView();
+    }
+
+    function resetFilters() {
+      currentAlertFilter = "all";
+      currentAlertTypeFilter = "all";
+      currentEpcFilter = "";
+      document.getElementById("filterAll").classList.add("active");
+      document.getElementById("filterOpen").classList.remove("active");
+      document.getElementById("filterAcknowledged").classList.remove("active");
+      document.getElementById("filterResolved").classList.remove("active");
+      const typeSel = document.getElementById("alertTypeFilter");
+      if (typeSel) typeSel.value = "all";
+      const epcInp = document.getElementById("epcFilter");
+      if (epcInp) epcInp.value = "";
+      const itemInp = document.getElementById("itemSearch");
+      if (itemInp) itemInp.value = "";
+      const auditInp = document.getElementById("auditSearch");
+      if (auditInp) auditInp.value = "";
       renderDataView();
     }
 
