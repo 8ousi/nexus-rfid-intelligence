@@ -662,3 +662,29 @@ document.addEventListener("keydown", (e) => {
     if (open) closeCmdPalette(); else openCmdPalette();
   }
 });
+document.getElementById("runExitBurstBtn")?.addEventListener("click", async () => {
+  const baseEpc = (document.getElementById("readEpc")?.value || "E28011606000020474").trim();
+  const readerId = (document.getElementById("readReader")?.value || "55555555-5555-4555-8555-555555555501").trim();
+  const ant = Number(document.getElementById("readAntenna")?.value || 1);
+  const rssi = Number(document.getElementById("readRssi")?.value || -48);
+  const logBox = document.getElementById("readLog");
+  const outputs = [];
+  for (let i = 1; i <= 3; i++) {
+    const payload = {
+      epc: baseEpc,
+      reader_id: readerId,
+      antenna_port: ant,
+      rssi: rssi + (i - 2) * 2,
+      observed_at: new Date().toISOString()
+    };
+    try {
+      const res = await reqApi("/reads", { method: "POST", body: payload });
+      outputs.push({ step: i, ok: true, response: res });
+    } catch (e) {
+      outputs.push({ step: i, ok: false, error: e.message });
+    }
+  }
+  if (logBox) logBox.textContent = JSON.stringify(outputs, null, 2);
+  toast("Burst sequence (3 reads) completed");
+  await syncAll(false);
+});
