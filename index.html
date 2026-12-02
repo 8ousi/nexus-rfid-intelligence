@@ -178,7 +178,7 @@
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "X-Tenant-Id": TENANT_ID
+            "X-Tenant-Id": getTenantId()
           },
           body: JSON.stringify({
             epc: unknownEpc,
