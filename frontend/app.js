@@ -559,6 +559,18 @@ openInspector = function(itemId) {
       });
     });
   events.sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+  reqApi(`/items/${itemId}/history?limit=25`).then((hist) => {
+    const rList = (hist && Array.isArray(hist.reads)) ? hist.reads : [];
+    const drawerEl = document.getElementById("drawerBody");
+    if (!drawerEl || !rList.length) return;
+    const readCards = rList.map((rd) => {
+      const zLbl = rd.zone_name ? `${rd.zone_name} (${rd.zone_code || ""})` : "Unmapped Zone";
+      const dir = rd.direction_role ? ` · ${rd.direction_role}` : "";
+      return `<div class="tl-item"><div class="tl-head"><span>Raw Read · ${zLbl}${dir}</span><span class="mono muted">${fmt(rd.observed_at)}</span></div><div class="muted" style="margin-top:4px">EPC <span class="mono">${rd.epc}</span> · Ant ${rd.antenna_port} · RSSI ${rd.rssi} dBm</div></div>`;
+    }).join("");
+    drawerEl.insertAdjacentHTML("beforeend", `<div style="margin-top:16px"><strong>Raw RFID Reads (${rList.length})</strong><div class="timeline-list">${readCards}</div></div>`);
+  }).catch(() => {});
+
   const drawer = document.getElementById("drawerBody");
   if (drawer) {
     const tlHtml = events.length

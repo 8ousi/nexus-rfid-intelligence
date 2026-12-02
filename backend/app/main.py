@@ -418,6 +418,60 @@ def list_items(
     )
 
 
+@app.get("/items/{item_id}/history")
+def get_item_history(
+    item_id: UUID,
+    conn: Conn,
+    tenant_id: TenantId,
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    item = fetch_one(
+        conn,
+        """
+        SELECT id, tenant_id, warehouse_id, current_zone_id, status, last_seen_at
+        FROM items
+        WHERE id = %s AND tenant_id = %s
+        """,
+        (item_id, tenant_id),
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Item not found")
+
+    reads = fetch_all(
+        conn,
+        """
+        SELECT
+            r.id,
+            r.epc,
+            r.reader_id,
+            r.antenna_port,
+            r.rssi,
+            r.observed_at,
+            r.session_id,
+            a.zone_id,
+            a.direction_role,
+            z.name AS zone_name,
+            z.code AS zone_code
+        FROM raw_reads AS r
+        JOIN rfid_tags AS t
+          ON t.tenant_id = r.tenant_id
+         AND t.epc = r.epc
+        LEFT JOIN antennas AS a
+          ON a.tenant_id = r.tenant_id
+         AND a.reader_id = r.reader_id
+         AND a.port_number = r.antenna_port
+        LEFT JOIN zones AS z
+          ON z.tenant_id = r.tenant_id
+         AND z.id = a.zone_id
+        WHERE r.tenant_id = %s
+          AND t.item_id = %s
+        ORDER BY r.observed_at DESC, r.id DESC
+        LIMIT %s
+        """,
+        (tenant_id, item_id, limit),
+    )
+    return {"item_id": str(item_id), "reads": reads}
+
 @app.get("/tags", response_model=list[TagOut])
 def list_tags(
     conn: Conn,
