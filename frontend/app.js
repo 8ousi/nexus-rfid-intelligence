@@ -843,11 +843,66 @@ async function refreshSmartRules() {
   } catch (_) {}
 }
 
+function getActiveUserRole() {
+  return (localStorage.getItem("nexus_user_role") || "admin").toLowerCase();
+}
+
+function setActiveUserRole(role) {
+  localStorage.setItem("nexus_user_role", (role || "admin").toLowerCase());
+  toast(`Active RBAC role: ${getActiveUserRole()}`);
+}
+
+function getWebhookUrl() {
+  return (localStorage.getItem("nexus_webhook_url") || "").trim();
+}
+
+function saveWebhookUrl(url) {
+  const clean = (url || "").trim();
+  localStorage.setItem("nexus_webhook_url", clean);
+  toast(clean ? "Webhook URL saved" : "Webhook URL cleared");
+}
+
+async function dispatchWebhookEvent(eventName, payload = {}) {
+  const url = getWebhookUrl();
+  if (!url) {
+    toast("Set a Webhook URL first");
+    return false;
+  }
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Tenant-Id": TENANT_ID,
+        "X-User-Role": getActiveUserRole(),
+      },
+      body: JSON.stringify({
+        event: eventName,
+        role: getActiveUserRole(),
+        tenant_id: TENANT_ID,
+        timestamp: new Date().toISOString(),
+        ...payload,
+      }),
+    });
+    toast(`Webhook ${eventName}: HTTP ${res.status}`);
+    return res.ok;
+  } catch (err) {
+    toast(`Webhook dispatch failed: ${err.message}`);
+    return false;
+  }
+}
+
 async function downloadExecutiveExport(fmt) {
   try {
+    const role = getActiveUserRole();
     const url = `${API_BASE}/analytics/export?fmt=${fmt}`;
-    const resp = await fetch(url, { headers: { "X-Tenant-Id": TENANT_ID } });
-    if (!resp.ok) throw new Error(`Export failed (${resp.status})`);
+    const resp = await fetch(url, {
+      headers: {
+        "X-Tenant-Id": TENANT_ID,
+        "X-User-Role": role,
+      },
+    });
+    if (!resp.ok) throw new Error(`Export failed (${resp.status}) for role '${role}'`);
     const blob = await resp.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -855,7 +910,10 @@ async function downloadExecutiveExport(fmt) {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    toast(`Exported ${fmt.toUpperCase()} executive report`);
+    toast(`Exported ${fmt.toUpperCase()} as ${role}`);
+    if (getWebhookUrl()) {
+      await dispatchWebhookEvent("analytics.exported", { format: fmt });
+    }
   } catch (e) {
     toast(e.message);
   }
@@ -880,13 +938,28 @@ function renderSmartRulesCard() {
     <td>${f.title}</td>
   </tr>`).join("") || `<tr><td colspan="3" class="muted">No active rule violations detected.</td></tr>`;
 
+  const curRole = getActiveUserRole();
+  const curWebhook = getWebhookUrl();
   box.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
       <div style="font-weight:600;font-size:13px">Smart Rules Engine (${_smartRulesCache.total_findings} findings)</div>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <label style="font-size:12px" class="muted">Role:
+          <select onchange="setActiveUserRole(this.value)" style="margin-left:4px;padding:3px 6px;border-radius:6px">
+            <option value="admin" ${curRole === "admin" ? "selected" : ""}>admin</option>
+            <option value="operator" ${curRole === "operator" ? "selected" : ""}>operator</option>
+            <option value="auditor" ${curRole === "auditor" ? "selected" : ""}>auditor</option>
+            <option value="viewer" ${curRole === "viewer" ? "selected" : ""}>viewer</option>
+          </select>
+        </label>
         <button class="btn" style="padding:4px 10px;font-size:12px" onclick="downloadExecutiveExport('csv')">Export CSV</button>
         <button class="btn" style="padding:4px 10px;font-size:12px" onclick="downloadExecutiveExport('json')">Export JSON</button>
       </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      <input id="nexusWebhookInput" type="url" value="${curWebhook}" placeholder="https://example.com/webhook" style="flex:1;min-width:220px;padding:5px 8px;border-radius:6px;font-size:12px" />
+      <button class="btn" style="padding:4px 10px;font-size:12px" onclick="saveWebhookUrl(document.getElementById('nexusWebhookInput').value)">Save Webhook</button>
+      <button class="btn" style="padding:4px 10px;font-size:12px" onclick="saveWebhookUrl(document.getElementById('nexusWebhookInput').value); dispatchWebhookEvent('smart_rules.snapshot', { findings_count: ${_smartRulesCache.total_findings || 0} })">Send Webhook</button>
     </div>
     <div class="table-wrap"><table>
       <thead><tr><th>Severity</th><th>Rule</th><th>Finding</th></tr></thead>

@@ -1706,7 +1706,11 @@ def export_analytics_report(
     conn: Conn,
     tenant_id: TenantId,
     fmt: str = Query(default="csv", pattern="^(csv|json)$"),
+    x_user_role: str | None = Header(default="admin", alias="X-User-Role"),
 ):
+    role = (x_user_role or "viewer").strip().lower()
+    if role not in {"admin", "operator", "auditor"}:
+        raise HTTPException(status_code=403, detail=f"Role '{role}' is not permitted to export analytics")
     overview = get_analytics_overview(conn=conn, tenant_id=tenant_id)
     if fmt == "json":
         return Response(
