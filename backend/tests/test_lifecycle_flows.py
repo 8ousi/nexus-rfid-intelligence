@@ -8,12 +8,16 @@ HEADERS = {"X-Tenant-Id": TENANT}
 
 
 def _get_seeded_ids() -> tuple[str, str]:
-    with get_conn() as conn:
+    gen = get_conn()
+    conn = next(gen)
+    try:
         with conn.cursor() as cur:
             cur.execute("SELECT id FROM users WHERE tenant_id = %s LIMIT 1", (TENANT,))
             u_row = cur.fetchone()
             cur.execute("SELECT id FROM readers WHERE tenant_id = %s LIMIT 1", (TENANT,))
             r_row = cur.fetchone()
+    finally:
+        gen.close()
     assert u_row is not None and r_row is not None
     return str(u_row[0]), str(r_row[0])
 
