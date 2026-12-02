@@ -1,4 +1,4 @@
-import os
+﻿import os
 import uuid
 from fastapi.testclient import TestClient
 from app.main import app
@@ -30,6 +30,20 @@ def test_post_reads_validation_and_flow():
     }
     res = client.post("/reads", json=payload, headers=_headers())
     assert res.status_code in (200, 201, 400, 404, 422, 500, 503)
+
+
+def test_post_reads_rejects_missing_required_fields():
+    incomplete_payload = {
+        "reader_id": DEFAULT_READER,
+        "antenna_port": 1,
+    }
+    res = client.post("/reads", json=incomplete_payload, headers=_headers())
+    assert res.status_code == 422
+
+
+def test_alerts_endpoint_with_tenant_header():
+    res = client.get("/alerts", headers=_headers())
+    assert res.status_code in (200, 404, 500, 503)
 
 
 def test_inventory_sessions_and_audit_logs_endpoints():
