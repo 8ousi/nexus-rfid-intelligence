@@ -10,6 +10,8 @@
     .sub { color: #94a3b8; margin-bottom: 16px; }
     .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
     .toolbar label { font-size: 12px; color: #cbd5e1; display: flex; flex-direction: column; gap: 4px; }
+    .banner { background: #1e293b; border: 1px solid #d97706; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+    .banner.clean { border-color: #334155; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; }
     button { background: #0284c7; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; }
@@ -76,6 +78,11 @@
       <button type="button" class="secondary" onclick="resetFilters()">Reset Filters</button>
       <button type="button" class="secondary" onclick="exportSnapshotJson()">Export JSON</button>
     </div>
+  </div>
+
+  <div id="openAlertBanner" class="banner clean">
+    <div id="openAlertBannerText">Checking open alerts...</div>
+    <button type="button" class="mini" onclick="setAlertFilter('open')">View Open</button>
   </div>
 
   <div class="grid">
@@ -223,8 +230,31 @@
     function updateLastSynced() {
       const el = document.getElementById("lastSynced");
       if (!el) return;
-      const now = new Date();
-      el.textContent = now.toTimeString().slice(0, 8);
+      el.textContent = new Date().toTimeString().slice(0, 8);
+    }
+
+    function updateOpenAlertBanner(alerts) {
+      const banner = document.getElementById("openAlertBanner");
+      const textEl = document.getElementById("openAlertBannerText");
+      if (!banner || !textEl) return;
+      if (!Array.isArray(alerts)) {
+        banner.className = "banner clean";
+        textEl.textContent = "Alerts feed status unavailable.";
+        return;
+      }
+      const openList = alerts.filter(a => a && a.status === "open");
+      if (openList.length === 0) {
+        banner.className = "banner clean";
+        textEl.innerHTML = `<span class="ok">All clear:</span> No open alerts right now.`;
+        return;
+      }
+      const top = openList[0];
+      const epc = top.epc || (top.evidence && top.evidence.epc) || "";
+      banner.className = "banner";
+      textEl.innerHTML = `
+        <strong>Open Alerts: ${openList.length}</strong>
+        <span class="muted">• Latest: <strong>${top.alert_type || "alert"}</strong> (${top.severity || "-"})${epc ? ` • EPC: <code dir="ltr">${epc}</code>` : ""}</span>
+      `;
     }
 
     function copyTextToResult(label, val) {
@@ -310,6 +340,7 @@
       }
       const lEl = document.getElementById("kpiLogs");
       if (lEl) lEl.textContent = Array.isArray(logs) ? logs.length : "-";
+      updateOpenAlertBanner(alerts);
     }
 
     function setAlertFilter(filter) {
