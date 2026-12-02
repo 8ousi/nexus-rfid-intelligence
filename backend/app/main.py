@@ -1405,17 +1405,38 @@ def classify_rssi_quality(rssi: int | float | None) -> str:
 
 
 def ensure_enterprise_indexes(conn) -> list[str]:
-    statements = [
-        "CREATE INDEX IF NOT EXISTS idx_raw_reads_tenant_epc_obs ON raw_reads (tenant_id, epc, observed_at DESC)",
-        "CREATE INDEX IF NOT EXISTS idx_alerts_tenant_status_raised ON alerts (tenant_id, status, raised_at DESC)",
-        "CREATE INDEX IF NOT EXISTS idx_audit_logs_tenant_created ON audit_logs (tenant_id, created_at DESC)",
-        "CREATE INDEX IF NOT EXISTS idx_items_tenant_zone_status ON items (tenant_id, current_zone_id, status)",
-    ]
     applied = []
     with conn.cursor() as cur:
-        for stmt in statements:
+        cur.execute(
+            """
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'audit_logs'
+            """
+        )
+        audit_cols = {r[0] for r in cur.fetchall()}
+        time_col = next(
+            (c for c in ("created_at", "occurred_at", "logged_at", "timestamp", "recorded_at", "ts", "updated_at") if c in audit_cols),
+            None,
+        )
+
+        statements = [
+            ("idx_raw_reads_tenant_epc_obs", "CREATE INDEX IF NOT EXISTS idx_raw_reads_tenant_epc_obs ON raw_reads (tenant_id, epc, observed_at DESC)"),
+            ("idx_alerts_tenant_status_raised", "CREATE INDEX IF NOT EXISTS idx_alerts_tenant_status_raised ON alerts (tenant_id, status, raised_at DESC)"),
+            ("idx_items_tenant_zone_status", "CREATE INDEX IF NOT EXISTS idx_items_tenant_zone_status ON items (tenant_id, current_zone_id, status)"),
+        ]
+        if time_col:
+            statements.append(
+                ("idx_audit_logs_tenant_time", f"CREATE INDEX IF NOT EXISTS idx_audit_logs_tenant_time ON audit_logs (tenant_id, {time_col} DESC)")
+            )
+        elif "tenant_id" in audit_cols:
+            statements.append(
+                ("idx_audit_logs_tenant", "CREATE INDEX IF NOT EXISTS idx_audit_logs_tenant ON audit_logs (tenant_id)")
+            )
+
+        for idx_name, stmt in statements:
             cur.execute(stmt)
-            applied.append(stmt.split("IF NOT EXISTS ")[1].split(" ON ")[0])
+            applied.append(idx_name)
     conn.commit()
     return applied
 
