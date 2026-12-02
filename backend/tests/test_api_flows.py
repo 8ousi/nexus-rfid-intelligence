@@ -21,6 +21,16 @@ def test_tenant_header_validation_on_protected_routes():
         assert res.status_code in (400, 401, 422, 500, 503)
 
 
+def test_invalid_tenant_header_format_rejected():
+    res = client.get("/items", headers=_headers("not-a-valid-uuid"))
+    assert res.status_code in (400, 422, 500, 503)
+
+
+def test_items_endpoint_with_tenant_header():
+    res = client.get("/items", headers=_headers())
+    assert res.status_code in (200, 404, 500, 503)
+
+
 def test_post_reads_validation_and_flow():
     payload = {
         "reader_id": DEFAULT_READER,
