@@ -174,7 +174,7 @@
         async function sendQuickUnknownRead() {
       const unknownEpc = "E28011606000020" + Math.floor(100 + Math.random() * 900);
       try {
-        const res = await fetch(${API}/reads, {
+        const res = await fetch(`${API}/reads`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -188,7 +188,7 @@
           })
         });
         const data = await res.json().catch(() => ({}));
-        document.getElementById("sendResult").textContent = POST /reads () -> HTTP \n + JSON.stringify(data, null, 2);
+        document.getElementById("sendResult").textContent = `POST /reads (${unknownEpc}) -> HTTP ${res.status}\n${JSON.stringify(data, null, 2)}`;
         if (typeof refreshAll === "function") {
           await refreshAll();
         }
