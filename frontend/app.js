@@ -831,3 +831,75 @@ render = function() {
   const el = document.getElementById(id);
   el?.addEventListener(id.endsWith("Input") ? "input" : "change", renderFilteredCatalogAndItems);
 });
+let _smartRulesCache = null;
+
+async function refreshSmartRules() {
+  try {
+    const res = await reqApi("/rules/evaluate");
+    if (res) {
+      _smartRulesCache = res;
+      renderSmartRulesCard();
+    }
+  } catch (_) {}
+}
+
+async function downloadExecutiveExport(fmt) {
+  try {
+    const url = `${API_BASE}/analytics/export?fmt=${fmt}`;
+    const resp = await fetch(url, { headers: { "X-Tenant-Id": TENANT_ID } });
+    if (!resp.ok) throw new Error(`Export failed (${resp.status})`);
+    const blob = await resp.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `nexus-rfid-executive-report.${fmt}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast(`Exported ${fmt.toUpperCase()} executive report`);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function renderSmartRulesCard() {
+  const panel = document.getElementById("enterpriseExecutivePanel");
+  if (!panel || !_smartRulesCache) return;
+
+  let box = document.getElementById("smartRulesBox");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "smartRulesBox";
+    box.style.cssText = "margin-top:14px;padding:12px;border-radius:10px;border:1px solid rgba(148,163,184,0.14);background:rgba(15,23,42,0.55);";
+    panel.appendChild(box);
+  }
+
+  const findings = (_smartRulesCache.findings || []).slice(0, 6);
+  const rows = findings.map((f) => `<tr>
+    <td><span class="badge">${f.severity}</span></td>
+    <td class="mono">${f.rule_code}</td>
+    <td>${f.title}</td>
+  </tr>`).join("") || `<tr><td colspan="3" class="muted">No active rule violations detected.</td></tr>`;
+
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+      <div style="font-weight:600;font-size:13px">Smart Rules Engine (${_smartRulesCache.total_findings} findings)</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" style="padding:4px 10px;font-size:12px" onclick="downloadExecutiveExport('csv')">Export CSV</button>
+        <button class="btn" style="padding:4px 10px;font-size:12px" onclick="downloadExecutiveExport('json')">Export JSON</button>
+      </div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Severity</th><th>Rule</th><th>Finding</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  `;
+}
+
+const _prevRenderBeforeRules = typeof render === "function" ? render : null;
+render = function() {
+  if (_prevRenderBeforeRules) _prevRenderBeforeRules();
+  renderSmartRulesCard();
+};
+
+refreshSmartRules();
+setInterval(refreshSmartRules, 20000);

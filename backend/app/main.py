@@ -1611,3 +1611,120 @@ async def stream_realtime_events(tenant_id: TenantId, max_ticks: int = Query(def
             await asyncio.sleep(3)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+# ==============================================================================
+# SMART RULES ENGINE & EXECUTIVE REPORT EXPORT
+# ==============================================================================
+import csv as _csv
+import io as _io
+from fastapi.responses import Response
+
+
+@app.get("/rules/evaluate")
+def evaluate_smart_rules(conn: Conn, tenant_id: TenantId) -> dict:
+    weak_reads = fetch_all(
+        conn,
+        """
+        SELECT id, epc, reader_id, antenna_port, rssi, observed_at
+        FROM raw_reads
+        WHERE tenant_id = %s AND rssi IS NOT NULL AND rssi < -67
+        ORDER BY observed_at DESC
+        LIMIT 20
+        """,
+        (tenant_id,),
+    )
+
+    open_alerts = fetch_all(
+        conn,
+        """
+        SELECT id, title, status, raised_at
+        FROM alerts
+        WHERE tenant_id = %s AND status = 'open'
+        ORDER BY raised_at DESC
+        LIMIT 20
+        """,
+        (tenant_id,),
+    )
+
+    missing_items = fetch_all(
+        conn,
+        """
+        SELECT id, status, current_zone_id, last_seen_at
+        FROM items
+        WHERE tenant_id = %s AND status = 'missing'
+        ORDER BY last_seen_at DESC NULLS LAST
+        LIMIT 20
+        """,
+        (tenant_id,),
+    )
+
+    findings = []
+    for wr in weak_reads:
+        findings.append({
+            "rule_code": "RF_WEAK_SIGNAL",
+            "severity": "Warning",
+            "title": f"Weak RF signal ({wr['rssi']} dBm) on EPC {wr['epc']}",
+            "entity_type": "raw_read",
+            "entity_id": str(wr["id"]),
+            "observed_at": wr["observed_at"].isoformat() if wr["observed_at"] else None,
+        })
+
+    for al in open_alerts:
+        findings.append({
+            "rule_code": "OPEN_EXCEPTION_SLA",
+            "severity": "Critical",
+            "title": al.get("title") or "Open exception alert",
+            "entity_type": "alert",
+            "entity_id": str(al["id"]),
+            "observed_at": al["raised_at"].isoformat() if al.get("raised_at") else None,
+        })
+
+    for mi in missing_items:
+        findings.append({
+            "rule_code": "MISSING_ASSET_RISK",
+            "severity": "Critical",
+            "title": f"Missing asset: {mi.get('id')}",
+            "entity_type": "item",
+            "entity_id": str(mi["id"]),
+            "observed_at": mi["last_seen_at"].isoformat() if mi.get("last_seen_at") else None,
+        })
+
+    return {
+        "evaluated_at": datetime.now(timezone.utc).isoformat(),
+        "total_findings": len(findings),
+        "summary": {
+            "weak_rf_reads": len(weak_reads),
+            "open_alerts": len(open_alerts),
+            "missing_items": len(missing_items),
+        },
+        "findings": findings,
+    }
+
+
+@app.get("/analytics/export")
+def export_analytics_report(
+    conn: Conn,
+    tenant_id: TenantId,
+    fmt: str = Query(default="csv", pattern="^(csv|json)$"),
+):
+    overview = get_analytics_overview(conn=conn, tenant_id=tenant_id)
+    if fmt == "json":
+        return Response(
+            content=_json.dumps(overview, indent=2, default=str),
+            media_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="nexus-rfid-executive-report.json"'},
+        )
+
+    buf = _io.StringIO()
+    writer = _csv.writer(buf)
+    writer.writerow(["Section", "Metric / Zone", "Value / Count", "Extra"])
+    for k, v in overview["kpis"].items():
+        writer.writerow(["KPI", k, v, ""])
+    for z in overview["zone_occupancy"]:
+        writer.writerow(["Zone Occupancy", z["zone_name"], z["item_count"], z.get("zone_code") or ""])
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="nexus-rfid-executive-report.csv"'},
+    )
