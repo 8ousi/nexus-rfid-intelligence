@@ -37,9 +37,10 @@ def test_invalid_tenant_header_format_rejected():
     assert res.status_code in (400, 422, 500, 503)
 
 
-def test_items_endpoint_with_tenant_header():
-    res = client.get("/items", headers=_headers())
-    assert res.status_code in (200, 404, 500, 503)
+def test_catalog_and_facility_endpoints_with_tenant_header():
+    for path in ("/warehouses", "/zones", "/products", "/items", "/tags"):
+        res = client.get(path, headers=_headers())
+        assert res.status_code in (200, 404, 500, 503)
 
 
 def test_post_reads_validation_and_flow():
@@ -62,21 +63,35 @@ def test_post_reads_rejects_missing_required_fields():
     assert res.status_code == 422
 
 
-def test_alerts_endpoint_and_invalid_patch_id():
+def test_alerts_endpoint_and_patch_validations():
     res = client.get("/alerts", headers=_headers())
     assert res.status_code in (200, 404, 500, 503)
 
-    patch_res = client.patch(
+    invalid_id_res = client.patch(
         "/alerts/not-a-valid-uuid",
-        json={"status": "RESOLVED"},
+        json={"status": "resolved"},
         headers=_headers(),
     )
-    assert patch_res.status_code in (400, 404, 405, 422)
+    assert invalid_id_res.status_code in (400, 404, 405, 422)
+
+    missing_alert_res = client.patch(
+        f"/alerts/{uuid.uuid4()}",
+        json={"status": "resolved"},
+        headers=_headers(),
+    )
+    assert missing_alert_res.status_code in (400, 404, 500, 503)
 
 
-def test_inventory_sessions_close_invalid_id_and_audit_logs():
+def test_inventory_sessions_validation_and_close_invalid_id():
     inv_res = client.get("/inventory/sessions", headers=_headers())
     assert inv_res.status_code in (200, 404, 500, 503)
+
+    bad_create_res = client.post(
+        "/inventory/sessions",
+        json={},
+        headers=_headers(),
+    )
+    assert bad_create_res.status_code in (400, 422)
 
     close_res = client.post(
         "/inventory/sessions/not-a-valid-uuid/close",
