@@ -387,6 +387,12 @@
       <input id="apiBaseInput" class="mono" style="width:170px" placeholder="http://127.0.0.1:8000" />
       <input id="apiKeyInput" class="mono" type="password" style="width:130px" placeholder="X-API-Key" />
       <button class="primary" id="refreshBtn">Sync Now</button>
+      <button id="autoRefreshBtn" title="Toggle live polling">Auto: OFF</button>
+      <select id="autoIntervalSelect" title="Polling interval">
+        <option value="5000">5s</option>
+        <option value="10000" selected>10s</option>
+        <option value="30000">30s</option>
+      </select>
       <button id="exportJsonBtn">Export JSON</button>
     </div>
   </header>
@@ -730,7 +736,10 @@
       alerts: [],
       sessions: [],
       audits: [],
-      readiness: null
+      readiness: null,
+      autoRefresh: false,
+      autoMs: 10000,
+      syncing: false
     };
 
     function toast(msg) {
@@ -801,7 +810,15 @@
       } catch {}
     }
 
-    async function syncAll() {
+    async function syncAll(isAuto = false) {
+      if (state.syncing) return;
+      if (isAuto) {
+        const activeTag = document.activeElement ? document.activeElement.tagName : "";
+        const drawerOpen = !document.getElementById("drawerBackdrop").classList.contains("hidden");
+        if (activeTag === "INPUT" || activeTag === "SELECT" || drawerOpen) return;
+      }
+      state.syncing = true;
+      try {
       state.apiBase = document.getElementById("apiBaseInput").value.trim() || "http://127.0.0.1:8000";
       state.apiKey = document.getElementById("apiKeyInput").value.trim();
       state.warehouseId = document.getElementById("warehouseFilter").value;
@@ -849,7 +866,11 @@
 
       populateSelectors();
       renderAll();
-      document.getElementById("lastSyncLabel").textContent = `Last sync: ${new Date().toLocaleTimeString()}`;
+      document.getElementById("lastSyncLabel").textContent =
+        `${state.autoRefresh ? "Live (" + (state.autoMs / 1000) + "s) ? " : ""}Last sync: ${new Date().toLocaleTimeString()}`;
+      } finally {
+        state.syncing = false;
+      }
     }
 
     function scopedItems() {
@@ -1236,6 +1257,31 @@
     );
     document.getElementById("drawerBackdrop").addEventListener("click", (e) => {
       if (e.target.id === "drawerBackdrop") e.currentTarget.classList.add("hidden");
+    });
+
+    let pollTimer = null;
+    function applyPolling() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      const btn = document.getElementById("autoRefreshBtn");
+      btn.textContent = state.autoRefresh ? `Auto: ON (${state.autoMs / 1000}s)` : "Auto: OFF";
+      btn.classList.toggle("ok", state.autoRefresh);
+      if (state.autoRefresh) {
+        pollTimer = setInterval(() => syncAll(true), state.autoMs);
+      }
+    }
+
+    document.getElementById("autoRefreshBtn").addEventListener("click", () => {
+      state.autoRefresh = !state.autoRefresh;
+      applyPolling();
+      toast(state.autoRefresh ? `Auto-refresh enabled (${state.autoMs / 1000}s)` : "Auto-refresh paused");
+    });
+
+    document.getElementById("autoIntervalSelect").addEventListener("change", (e) => {
+      state.autoMs = Number(e.target.value) || 10000;
+      if (state.autoRefresh) applyPolling();
     });
 
     // Boot
