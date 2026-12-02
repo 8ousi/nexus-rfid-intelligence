@@ -92,13 +92,16 @@
       return Object.assign({ "X-Tenant-Id": getTenantId() }, extra);
     }
 
-    async function checkHealth() {
+                async function checkHealth() {
+      const el = document.getElementById("status");
+      if (!el) return;
       try {
         const r = await fetch(`${API}/health`, { cache: "no-store" });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const d = await r.json();
-        document.getElementById("status").textContent = `متصل (${d.status || "OK"})`;
-      } catch {
-        document.getElementById("status").textContent = "غير متصل — تأكد من تشغيل الخادم على 8000";
+        el.textContent = `م ت ص ل (${d.status || "OK"}`);
+      } catch (e) {
+        el.textContent = `غ ي ر   م ت ص ل (${e && e.message ? e.message : "8000"}`);
       }
     }
 
