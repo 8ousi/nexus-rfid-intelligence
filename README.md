@@ -14,3 +14,10 @@
 ```powershell
 cd C:\Users\moham\nexus-rfid-intelligence\backend
 .\venv\Scripts\uvicorn.exe app.main:app --reload --host 127.0.0.1 --port 8000
+
+
+## Observability & Operations
+
+* **Backend (port 8000):** FastAPI service emitting `X-Request-Id` and `X-Process-Time` headers, logging PostgreSQL errors and slow/5xx requests, and tested via `pytest`.
+* **Frontend (port 3000):** Single-file operational dashboard (`index.html`) showing live `Latency`, request IDs on errors, alert breakdown by `alert_type`, filters, session controls, and audit logs.
+* **Orchestration & Checks:** Use `.\start.ps1`, `.\restart.ps1`, and `.\check_all.ps1` (including `-MutateTest`).
