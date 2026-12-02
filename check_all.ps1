@@ -3,18 +3,18 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$ApiUrl = "http://127.0.0.1:8000"
-$UiUrl  = "http://127.0.0.1:3000"
+$ApiUrl   = "http://127.0.0.1:8000"
+$UiUrl    = "http://127.0.0.1:3000"
 $TenantId = "11111111-1111-4111-8111-111111111111"
 $ReaderId = "55555555-5555-4555-8555-555555555501"
-$Headers = @{ "X-Tenant-Id" = $TenantId; "Content-Type" = "application/json" }
+$Headers  = @{ "X-Tenant-Id" = $TenantId; "Content-Type" = "application/json" }
 
 function Pass($msg) { Write-Host "[PASS] $msg" -ForegroundColor Green }
 function Warn($msg) { Write-Host "[WARN] $msg" -ForegroundColor Yellow }
 function Fail($msg) { Write-Host "[FAIL] $msg" -ForegroundColor Red }
 
 Write-Host "=== 1. PROJECT & GIT CHECK ===" -ForegroundColor Cyan
-$requiredFiles = @("index.html", "README.md", "start.ps1", "backend")
+$requiredFiles = @("index.html", "README.md", "start.ps1", "check_all.ps1", "backend")
 foreach ($f in $requiredFiles) {
   if (Test-Path $f) { Pass "Found: $f" } else { Fail "Missing: $f" }
 }
@@ -55,6 +55,7 @@ try {
 }
 
 Write-Host "`n=== 3. BACKEND API ENDPOINTS CHECK ===" -ForegroundColor Cyan
+$sessionsData = $null
 $endpoints = @(
   @{ Method = "GET"; Path = "/health";             Auth = $false },
   @{ Method = "GET"; Path = "/items";              Auth = $true  },
@@ -71,6 +72,7 @@ foreach ($ep in $endpoints) {
     $code = $resp.StatusCode
     $json = $null
     try { $json = $resp.Content | ConvertFrom-Json } catch {}
+    if ($ep.Path -eq "/inventory/sessions" -and $json) { $sessionsData = $json }
     $countInfo = ""
     if ($json -is [System.Array]) { $countInfo = " (items: $($json.Count))" }
     Pass "$($ep.Method) $($ep.Path) -> HTTP $code$countInfo"
@@ -101,7 +103,18 @@ if ($MutateTest) {
     Fail "POST /reads failed -> $($_.Exception.Message)"
   }
 
-  $sessBody = @{ name = "Smoke Check Session" } | ConvertTo-Json
+  $sampleSession = if ($sessionsData -is [System.Array] -and $sessionsData.Count -gt 0) { $sessionsData[0] } else { $null }
+  $warehouseId = if ($sampleSession -and $sampleSession.warehouse_id) { $sampleSession.warehouse_id } else { "22222222-2222-4222-8222-222222222201" }
+  $zoneId      = if ($sampleSession -and $sampleSession.zone_id)      { $sampleSession.zone_id }      else { "33333333-3333-4333-8333-333333333301" }
+  $startedBy   = if ($sampleSession -and $sampleSession.started_by)   { $sampleSession.started_by }   else { "44444444-4444-4444-8444-444444444401" }
+
+  $sessBody = @{
+    warehouse_id   = $warehouseId
+    zone_id        = $zoneId
+    started_by     = $startedBy
+    expected_count = 10
+  } | ConvertTo-Json
+
   try {
     $sResp = Invoke-WebRequest -Uri "$ApiUrl/inventory/sessions" -Method POST -Headers $Headers -Body $sessBody -UseBasicParsing -TimeoutSec 5
     Pass "POST /inventory/sessions -> HTTP $($sResp.StatusCode)"
