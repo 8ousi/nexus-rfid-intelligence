@@ -9,14 +9,14 @@ Write-Host "=== Stopping services on ports 8000 & 3000 ===" -ForegroundColor Cya
 foreach ($port in $Ports) {
   $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
   if ($conns) {
-    $pids = $conns.OwningProcess | Select-Object -Unique
-    foreach ($pid in $pids) {
-      if ($pid -and $pid -ne 0) {
+    $procIds = $conns.OwningProcess | Select-Object -Unique
+    foreach ($procId in $procIds) {
+      if ($procId -and $procId -ne 0) {
         try {
-          Stop-Process -Id $pid -Force -ErrorAction Stop
-          Write-Host "[STOPPED] Port $port -> PID $pid" -ForegroundColor Yellow
+          Stop-Process -Id $procId -Force -ErrorAction Stop
+          Write-Host "[STOPPED] Port $port -> PID $procId" -ForegroundColor Yellow
         } catch {
-          Write-Host "[WARN] Could not stop PID $pid on port $port ($($_.Exception.Message))" -ForegroundColor Red
+          Write-Host "[WARN] Could not stop PID $procId on port $port ($($_.Exception.Message))" -ForegroundColor Red
         }
       }
     }
