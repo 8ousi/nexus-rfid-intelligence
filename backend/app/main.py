@@ -4,7 +4,10 @@ from __future__ import annotations
 from fastapi.middleware.cors import CORSMiddleware
 
 import json
+import logging
 import os
+from time import perf_counter
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any
@@ -21,6 +24,9 @@ from pydantic import BaseModel, Field, field_validator
 from app.db import connect, execute, execute_returning, fetch_all, fetch_one, get_conn
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(), format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+logger = logging.getLogger("nexus_rfid")
 
 app = FastAPI(
     title="NEXUS RFID INTELLIGENCE",
@@ -39,6 +45,24 @@ app.add_middleware(
 )
 
 
+
+# --- Observability Middleware ---
+@app.middleware("http")
+async def observability_middleware(request: Request, call_next):
+    request_id = request.headers.get("X-Request-Id") or str(uuid.uuid4())
+    start = perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        elapsed_ms = round((perf_counter() - start) * 1000, 2)
+        logger.exception("Unhandled error on %s %s (req_id=%s, elapsed_ms=%s)", request.method, request.url.path, request_id, elapsed_ms)
+        raise
+    elapsed_ms = round((perf_counter() - start) * 1000, 2)
+    response.headers["X-Request-Id"] = request_id
+    response.headers["X-Process-Time"] = f"{elapsed_ms}ms"
+    if response.status_code >= 500 or elapsed_ms >= 1000:
+        logger.warning("%s %s -> %s (req_id=%s, elapsed_ms=%s)", request.method, request.url.path, response.status_code, request_id, elapsed_ms)
+    return response
 Conn = Annotated[PgConnection, Depends(get_conn)]
 ITEM_STATUSES = (
     "in_stock",
@@ -238,6 +262,7 @@ class ReadIngestResult(BaseModel):
 @app.exception_handler(psycopg2.Error)
 def handle_database_error(_request: Request, exc: psycopg2.Error) -> JSONResponse:
     primary = exc.diag.message_primary if exc.diag is not None else None
+    logger.error("PostgreSQL error (pgcode=%s): %s", exc.pgcode, primary or str(exc))
     if exc.pgcode is None:
         status = 503
     elif exc.pgcode == "23505":
