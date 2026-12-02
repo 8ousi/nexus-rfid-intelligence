@@ -94,7 +94,7 @@
 
     async function checkHealth() {
       try {
-        const r = await fetch(`${API}/health`);
+        const r = await fetch(`${API}/health`, { cache: "no-store" });
         const d = await r.json();
         document.getElementById("status").textContent = `متصل (${d.status || "OK"})`;
       } catch {
@@ -265,6 +265,7 @@
       }
     }
 
+    checkHealth();
     loadAll();
   </script>
   <div style="margin:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
