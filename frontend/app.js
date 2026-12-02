@@ -491,3 +491,174 @@ document.getElementById("drawerBg").addEventListener("click", (e) => { if (e.tar
 document.getElementById("apiBaseInput").value = state.apiBase;
 document.getElementById("apiKeyInput").value = state.apiKey;
 loadTenants().then(() => syncAll(false));
+function renderReconciliation(sessions) {
+  const box = document.getElementById("reconDetails");
+  const sel = document.getElementById("reconSessionSelect");
+  if (!box || !sel) return;
+  if (!sessions || !sessions.length) {
+    box.innerHTML = `<span class="muted">No stocktake sessions available for reconciliation.</span>`;
+    return;
+  }
+  const active = sessions.find((s) => String(s.id) === String(sel.value)) || sessions[0];
+  const eCnt = Number(active.expected_count || 0);
+  const mCnt = Number(active.matched_count || 0);
+  const miss = Math.max(0, eCnt - mCnt);
+  const pct = eCnt > 0 ? Math.min(100, Math.round((mCnt / eCnt) * 100)) : 0;
+  const zone = state.zones.find((z) => z.id === active.zone_id);
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <span>Session <strong class="mono">${String(active.id).slice(0, 8)}</strong> · Zone: <strong>${zone ? zone.name : "Entire Warehouse"}</strong></span>
+      <span class="badge ${active.status || ""}">${active.status || "-"}</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap" class="mono">
+      <span>Expected: <strong>${eCnt}</strong></span>
+      <span>Matched: <strong style="color:var(--ok)">${mCnt}</strong></span>
+      <span>Missing / Unscanned: <strong style="color:${miss > 0 ? "var(--bad)" : "var(--muted)"}">${miss}</strong></span>
+      <span>Accuracy: <strong>${pct}%</strong></span>
+    </div>
+  `;
+}
+
+const _origOpenInspector = typeof openInspector === "function" ? openInspector : null;
+openInspector = function(itemId) {
+  if (_origOpenInspector) _origOpenInspector(itemId);
+  const it = state.items.find((x) => x.id === itemId);
+  if (!it) return;
+  const tag = state.tags.find((t) => t.item_id === it.id);
+  const epc = tag ? tag.epc : null;
+  const zone = state.zones.find((z) => z.id === it.current_zone_id) || {};
+  const events = [];
+  if (it.last_seen_at) {
+    events.push({
+      ts: it.last_seen_at,
+      kind: "seen",
+      title: `Last Observed in ${zone.name || "Facility"}`,
+      meta: `Status: ${it.status || "-"}`
+    });
+  }
+  state.alerts
+    .filter((a) => a.item_id === it.id || (epc && a.epc === epc))
+    .forEach((a) => {
+      const rssi = a.evidence?.rssi !== undefined ? ` · RSSI ${a.evidence.rssi}` : "";
+      events.push({
+        ts: a.evidence?.observed_at || a.created_at || "",
+        kind: "alert",
+        title: `Exception: ${a.title || a.alert_type}`,
+        meta: `Severity: ${a.severity || "-"} · Status: ${a.status || "-"}${rssi}`
+      });
+    });
+  state.audits
+    .filter((log) => String(log.entity_id || "") === String(it.id) || (epc && JSON.stringify(log).includes(epc)))
+    .forEach((log) => {
+      events.push({
+        ts: log.created_at || "",
+        kind: "audit",
+        title: `Audit: ${log.action || "event"}`,
+        meta: `Entity: ${log.entity_type || "-"}`
+      });
+    });
+  events.sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+  const drawer = document.getElementById("drawerBody");
+  if (drawer) {
+    const tlHtml = events.length
+      ? events.map((ev) => `<div class="tl-item ${ev.kind}"><div class="tl-head"><span>${ev.title}</span><span class="mono muted">${fmt(ev.ts)}</span></div><div class="muted" style="margin-top:4px">${ev.meta}</div></div>`).join("")
+      : `<div class="muted">No movement or exception events recorded yet.</div>`;
+    drawer.insertAdjacentHTML("beforeend", `<div style="margin-top:16px"><strong>Movement &amp; Event Timeline</strong><div class="timeline-list">${tlHtml}</div></div>`);
+  }
+};
+
+let cmdActiveIdx = 0;
+let cmdItems = [];
+
+function buildCommandList(query = "") {
+  const q = query.trim().toLowerCase();
+  const list = [
+    { label: "Go to Command Center", meta: "View", action: () => setView("command") },
+    { label: "Go to Facility Topology", meta: "View", action: () => setView("topology") },
+    { label: "Go to Assets & EPCs", meta: "View", action: () => setView("assets") },
+    { label: "Go to Live Ingestion", meta: "View", action: () => setView("ingest") },
+    { label: "Go to Exceptions", meta: "View", action: () => setView("exceptions") },
+    { label: "Go to Stocktake & Reconciliation", meta: "View", action: () => setView("stocktake") },
+    { label: "Sync All Telemetry Now", meta: "Action", action: () => syncAll(false) },
+    { label: "Export Inventory CSV", meta: "CSV", action: () => document.getElementById("exportItemsCsv")?.click() },
+    { label: "Export Alerts CSV", meta: "CSV", action: () => document.getElementById("exportAlertsCsv")?.click() }
+  ];
+  const tagByItem = Object.fromEntries(state.tags.filter((t) => t.item_id).map((t) => [t.item_id, t.epc]));
+  state.items.forEach((it) => {
+    list.push({
+      label: `Inspect Asset: ${it.serial_number || String(it.id).slice(0, 8)}`,
+      meta: tagByItem[it.id] || it.status || "Asset",
+      action: () => { setView("assets"); openInspector(it.id); }
+    });
+  });
+  state.alerts.filter((a) => a.status === "open").slice(0, 15).forEach((a) => {
+    list.push({
+      label: `Alert: ${a.title || a.alert_type}`,
+      meta: a.epc || a.severity || "Open",
+      action: () => setView("exceptions")
+    });
+  });
+  return q ? list.filter((x) => `${x.label} ${x.meta}`.toLowerCase().includes(q)).slice(0, 14) : list.slice(0, 14);
+}
+
+function openCmdPalette() {
+  const bg = document.getElementById("cmdBackdrop");
+  const inp = document.getElementById("cmdInput");
+  if (!bg || !inp) return;
+  bg.classList.remove("hidden");
+  inp.value = "";
+  cmdActiveIdx = 0;
+  renderCmdResults("");
+  setTimeout(() => inp.focus(), 10);
+}
+
+function closeCmdPalette() {
+  document.getElementById("cmdBackdrop")?.classList.add("hidden");
+}
+
+function renderCmdResults(q) {
+  cmdItems = buildCommandList(q);
+  const box = document.getElementById("cmdResults");
+  if (!box) return;
+  box.innerHTML = cmdItems.length
+    ? cmdItems.map((item, i) => `<div class="cmd-row ${i === cmdActiveIdx ? "active" : ""}" onclick="runCmdIndex(${i})"><span><strong>${item.label}</strong></span><span class="mono muted">${item.meta}</span></div>`).join("")
+    : `<div class="muted" style="padding:12px">No matching command or record.</div>`;
+}
+
+function runCmdIndex(idx) {
+  const chosen = cmdItems[idx];
+  closeCmdPalette();
+  if (chosen && typeof chosen.action === "function") chosen.action();
+}
+
+const _origRender = typeof render === "function" ? render : null;
+render = function() {
+  if (_origRender) _origRender();
+  const sList = typeof scopedSessions === "function" ? scopedSessions() : state.sessions;
+  const rSel = document.getElementById("reconSessionSelect");
+  if (rSel && sList.length) {
+    const prev = rSel.value;
+    rSel.innerHTML = sList.map((s) => `<option value="${s.id}">${String(s.id).slice(0, 8)} (${s.status})</option>`).join("");
+    if (prev && sList.some((s) => String(s.id) === prev)) rSel.value = prev;
+  }
+  renderReconciliation(sList);
+};
+
+document.getElementById("cmdPaletteBtn")?.addEventListener("click", openCmdPalette);
+document.getElementById("reconSessionSelect")?.addEventListener("change", () => renderReconciliation(scopedSessions()));
+document.getElementById("cmdInput")?.addEventListener("input", (e) => { cmdActiveIdx = 0; renderCmdResults(e.target.value); });
+document.getElementById("cmdInput")?.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown") { e.preventDefault(); cmdActiveIdx = Math.min(cmdItems.length - 1, cmdActiveIdx + 1); renderCmdResults(e.target.value); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); cmdActiveIdx = Math.max(0, cmdActiveIdx - 1); renderCmdResults(e.target.value); }
+  else if (e.key === "Enter") { e.preventDefault(); runCmdIndex(cmdActiveIdx); }
+  else if (e.key === "Escape") { closeCmdPalette(); }
+});
+document.getElementById("cmdBackdrop")?.addEventListener("click", (e) => { if (e.target.id === "cmdBackdrop") closeCmdPalette(); });
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    const open = !document.getElementById("cmdBackdrop")?.classList.contains("hidden");
+    if (open) closeCmdPalette(); else openCmdPalette();
+  }
+});

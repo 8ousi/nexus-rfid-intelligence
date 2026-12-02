@@ -43,6 +43,7 @@
           <input id="apiKeyInput" class="mono" type="password" style="width:125px" placeholder="X-API-Key" />
         </div>
         <div class="topbar-right">
+          <button id="cmdPaletteBtn" title="Command Palette (Ctrl+K)">Command (Ctrl+K)</button>
           <button class="primary" id="refreshBtn">Sync</button>
           <button id="autoBtn">Auto: OFF</button>
           <select id="intervalSelect">
@@ -206,6 +207,14 @@
               </table>
             </div>
           </div>
+
+          <div class="recon-box" id="reconPanel">
+            <div class="panel-head" style="margin-bottom:4px">
+              <h3>Stocktake Variance &amp; Reconciliation</h3>
+              <select id="reconSessionSelect" style="min-width:220px"></select>
+            </div>
+            <div id="reconDetails" class="muted">Select a session to inspect match progress and missing/unscanned variance.</div>
+          </div>
         </section>
 
         <!-- SYSTEM -->
@@ -237,6 +246,12 @@
     </aside>
   </div>
 
+<div class="cmd-backdrop hidden" id="cmdBackdrop">
+    <div class="cmd-modal">
+      <input id="cmdInput" class="cmd-input" placeholder="Search EPC, Serial, Alert, Session, or jump to view / action..." />
+      <div class="cmd-results" id="cmdResults"></div>
+    </div>
+  </div>
   <div class="toast" id="toast"></div>
   <script src="frontend/app.js"></script>
 </body>
